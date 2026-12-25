@@ -85,7 +85,10 @@ internal sealed class Storage(string folder)
 
 // Starts are relative to the furthest end so far. An overlap keeps simultaneous
 // movement, interaction and camera input intact when another step is edited.
-internal record Stroke(int At, string Key, bool Down, int X=0, int Y=0);
+internal record Stroke(int At, string Key, bool Down, int X=0, int Y=0)
+{
+    public Size ClientSize{get;init;}
+}
 internal record Timeline(List<Stroke> Events, int[] Ends, int Duration)
 {
     public static Timeline Build(Route route)

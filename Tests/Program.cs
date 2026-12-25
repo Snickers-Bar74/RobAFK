@@ -65,8 +65,12 @@ static class Test
     }
     [STAThread]
     static int Main(string[] args){
-        if(args is ["--built-in"]){
-            try{RoomReplay.BuiltIn(dir,Assert);return 0;}
+        if(args.Length>0&&args[0]=="--displays"){
+            try{DisplayTests.Run(dir,Assert,args.ElementAtOrDefault(1));return 0;}
+            catch(Exception e){Console.WriteLine(e);return 1;}
+        }
+        if(args is ["--built-in" or "--scaled"]){
+            try{RoomReplay.BuiltIn(dir,Assert,args[0]=="--scaled");return 0;}
             catch(Exception e){Console.WriteLine(e);return 1;}
         }
         if(args.Length==1&&args[0]=="--game-view")
@@ -101,10 +105,12 @@ static class Test
         if(args.Length==2&&args[0]=="--prepare"){Calibrate.Prepare(args[1]);return 0;}
         Engine();
         SmartTests.Run(Assert);
+        VisualTests.Run(dir,Assert);
         if(!args.Contains("--window"))return 0;
         Environment.SetEnvironmentVariable("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
             "--disable-gpu --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling");
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2); Application.EnableVisualStyles();
+        VisualTests.Overlay(Assert);
         using var signal=new AutoResetEvent(false);
         var game=new SimulatedGame();
         using var app=new Popup(signal,dir,game);
@@ -134,13 +140,85 @@ static class Test
             }
             try{
                 Console.WriteLine("Captures "+dir);
-                await Until("!!document.querySelector('[data-act=singleTrip]')",15000);
+                await Until("!!document.querySelector('[data-act=farm]')",15000);
                 await Task.Delay(350);await Snap("first");
-                Assert(await Eval("document.body.innerText.includes('Six tables') && document.body.innerText.includes('1920')")=="true"&&game.Log.Count==0,
+                Assert(await Eval("document.body.innerText.includes('Six tables') && document.body.innerText.includes('Stand in your usual corner') && document.querySelectorAll('.primary').length===1")=="true"&&game.Log.Count==0,
                     "clean profile opens the built-in room without sending input");
+                Assert(await Eval("!document.querySelector('[data-act=switchStart]') && document.body.innerText.includes('Start farming')")=="true"&&game.Log.Count==0,
+                    "corner starts need no position selector");
+                await Click("visuals");
+                await Until("document.getElementById('vScene')?.dataset.ready==='true'");
+                await Click("vis:tone:1");await Snap("colours");
+                var graded=await Eval("$('vScene').toDataURL()");
+                await Click("vis:compare");
+                Assert(graded!=await Eval("$('vScene').toDataURL()"),"screenshot changes when comparing Competitive to Original");
+                await Click("vis:compare");
+                Assert(graded==await Eval("$('vScene').toDataURL()"),"comparison restores the preset preview");
+                await Click("vis:adjust");
+                Assert(await Eval("document.querySelector('[data-range=saturation]').value==='40'")=="true","Competitive opens with increased vibrance");
+                await Click("vis:sights");
+                var initialSight=app.PreviewPixels;
+                Assert(initialSight is {Length:96*96*4}&&initialSight.Any(x=>x!=0),"gallery previews at native size with no saved visual settings");
+                await Eval("document.querySelectorAll('.vGrid button')[8].dispatchEvent(new PointerEvent('pointermove',{pointerType:'mouse'}))");
+                await Task.Delay(100);
+                var hovered=app.PreviewPixels!;
+                Assert(!hovered.SequenceEqual(initialSight!)&&await Eval("document.querySelector('.vRow b').textContent==='Precision'")=="true",
+                    "hover auditions another crosshair without selecting it");
+                await Eval("document.querySelectorAll('.vGrid button')[8].dispatchEvent(new PointerEvent('pointerleave'))");
+                await Task.Delay(100);
+                Assert(app.PreviewPixels!.SequenceEqual(initialSight!),"leaving a preset restores the selection");
+                await Click("vis:pick:8");await Snap("crosshairs");
+                Assert(app.PreviewPixels!.SequenceEqual(hovered),"selecting a preset previews it on screen");
+                await Click("vis:colour");
+                Assert(app.PreviewPixels==null,"switching tabs removes the screen preview");
+                await Click("vis:sights");
+                Assert(await Eval("document.querySelectorAll('.vGrid button').length===24")=="true","24 preset crosshairs");
+                await Click("vis:edit");await Click("vis:shape:0");await Click("vis:hex:2");await Snap("crosshair-editor");
+                var edited=app.PreviewPixels!;
+                Assert(!edited.SequenceEqual(hovered),"shape and colour edits update the screen preview");
+                await Click("vis:zoom");
+                Assert(edited.SequenceEqual(app.PreviewPixels!),"sample zoom never magnifies the screen preview");
+                await Eval("(()=>{const n=document.querySelector('[data-range=size]');n.value=17;n.dispatchEvent(new Event('input',{bubbles:true}))})()");
+                await Task.Delay(100);
+                Assert(!edited.SequenceEqual(app.PreviewPixels!)&&!File.Exists(Path.Combine(dir,"visuals.json")),
+                    "slider changes are live and do not write settings");
+                await Click("back");
+                Assert(hovered.SequenceEqual(app.PreviewPixels!),"leaving editor restores selected preset");
+                await Click("back");
+                Assert(app.PreviewPixels==null,"leaving gallery clears draft overlay");
+                await Click("visuals");await Click("vis:colour");await Click("vis:tone:1");await Click("vis:sights");
+                await Click("vis:edit");await Click("vis:hex:2");
+                await Click("vis:save");
+                await Until("!!document.querySelector('[data-act=farm]')");
+                string visualFile=Path.Combine(dir,"visuals.json");
+                Assert(app.PreviewPixels==null,"saving removes temporary pixels");
+                var visual=VisualPrefs.Load(visualFile)!;
+                Assert(visual.Enabled&&visual.Saved.Single().Hex=="#8CFF52"&&visual.Colour.Saturation==40&&game.Log.Count==0,
+                       "popup saves a colour preset and custom crosshair without game input");
+                await Click("visuals");await Click("vis:off");
+                await Until("!!document.querySelector('[data-act=farm]')");
+                Assert(VisualPrefs.Load(visualFile) is {Enabled:false,Saved.Length:1} clean&&clean.Colour==Colour.Original,
+                    "disable both keeps saved designs");
+                await Click("mode:repeat");await Snap("repeat");
+                await Eval("(()=>{const i=document.querySelector('[data-field=interval]');i.value='60';i.dispatchEvent(new Event('change',{bubbles:true}))})()");
+                await Until("room().settings.minutes===60");
+                Assert(await Eval("chosenMode()==='repeat'")=="true","quick interval updates the selected room in place");
+                await Eval("(()=>{const i=document.querySelector('[data-field=interval]');i.value='Custom…';i.dispatchEvent(new Event('change',{bubbles:true}))})()");
+                Assert(await Eval("$('passes').value==='0'")=="true","repeat opens the schedule with repeat selected");
+                await Click("back");await Click("mode:once");await Click("roomOptions");await Snap("options");
+                await Click("roomOption:waitForAll");await Click("back");
+                Assert(await Eval("document.body.innerText.includes('Skips unripe plants')")=="true","ready-only mode explains when it stops");
+                await Click("roomOptions");await Click("roomOption:waitForAll");await Click("back");
+                await Click("settings");await Click("back");
+                Assert(await Eval("screen==='pilot'")=="true","settings returns to the selected room");
+                await Eval("kind='pilot';status={phase:'paused',paused:true,detail:'Paused',seconds:5,message:'Start · Two different route positions still match. Set this corner or face Harvest and choose Resume.',pilot:{tables:6,collected:0,growing:0,locating:true,canSetStart:true}};go('mini')");
+                await Until("!!document.querySelector('[data-act=setStart]')");
+                await Snap("corner");
+                Assert(await Eval("document.body.innerText.includes('Use this corner & start') && !document.body.innerText.includes('different route positions')")=="true","paused room shows local corner recovery");
+                await Eval("go('pilot')");
                 await Click("home");
                 await Click("selectRoom:"+BuiltInRoom.Id);
-                await Until("!!document.querySelector('[data-act=singleTrip]')");
+                await Until("!!document.querySelector('[data-act=farm]')");
                 Assert(new Rooms(dir).Selected==BuiltInRoom.Id&&game.Log.Count==0,"Macros opens the bundled room without starting it");
                 await Click("home");
                 await Click("new");await Click("motion");await Click("deposit");await Snap("record");
@@ -179,17 +257,17 @@ static class Test
                 rooms.Save(new(id,fakeRoute,[prompt,prompt with{Key="hud"}],home,[new(home,[]),new(home,[])]));
                 var options=rooms.Get(id).Settings;
                 await Eval($"send('selectRoom',{{id:'{id}'}})");
-                await Until("!!document.querySelector('[data-act=overnight]')");
-                await Snap("autopilot");await Click("overnight");await Snap("overnight");
+                await Until("!!document.querySelector('[data-act=farm]')");
+                await Snap("autopilot");await Click("mode:night");await Snap("overnight");
                 await Eval("$('endTime').value=localTimeAfter(-1)");
-                await Click("startNight");
+                await Click("farm");
                 Assert(app.EndAt==null&&await Eval("!!document.querySelector('.notice')")=="true","overnight rejects an expired stop time");
-                await Click("hours:2");await Click("startNight");
+                await Click("hours:2");await Click("farm");
                 await Until("!!document.querySelector('[data-act=stop]')");
                 Assert(app.EndAt is {} end&&(end-DateTimeOffset.Now).TotalMinutes is >118 and <=120,
                     "overnight popup arms the requested local cutoff");
                 await Click("stop");
-                await Until("!!document.querySelector('[data-act=overnight]')");
+                await Until("!!document.querySelector('[data-act=farm]')");
                 Assert(app.EndAt==null&&rooms.Get(id).Settings==options&&game.Log.Count==2,
                     "early stop clears overnight state without changing the room or sending inputs");
                 exit=0;

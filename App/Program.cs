@@ -116,6 +116,7 @@ sealed partial class Popup:Form
     internal Popup(EventWaitHandle signal,string folder,IGame game,bool checking=false)
     {
         this.checking=checking;
+        Disposed+=(_,_)=>ReleaseVisuals();
         tripFile=Path.Combine(folder,"last-trip.log");
         if(checking||game is not RobRun)Opacity=0;
         storage=new(folder);
@@ -124,6 +125,7 @@ sealed partial class Popup:Form
         this.game=game;
         this.signal=signal;
         lib=storage.Load();
+        LoadVisuals(folder);
         Text="RobAFK";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         FormBorderStyle=FormBorderStyle.None;
         StartPosition=FormStartPosition.Manual;
@@ -157,7 +159,8 @@ sealed partial class Popup:Form
                 core.NewWindowRequested+=(_,e)=>e.Handled=true;
                 core.WebMessageReceived+=(_,e)=>OnMessage(e.WebMessageAsJson);
                 core.ProcessFailed+=(_,_)=>{Stop();MessageBox.Show("Please reopen RobAFK. The interface stopped responding.","RobAFK");quitting=true;Close();};
-                core.NavigateToString(Resource("Popup.html").Replace("/*APP_JS*/",Resource("Popup.js")));
+                core.NavigateToString(Resource("Popup.html").Replace("/*VISUALS_CSS*/",Resource("Visuals.css"))
+                    .Replace("/*APP_JS*/",Resource("Popup.js").Replace("/*VISUALS_JS*/",Resource("Visuals.js"))));
             }catch(Exception e){if(!checking)MessageBox.Show(e.Message,"RobAFK could not open");quitting=true;Close();}
         };
         timer.Tick+=(_,_)=>{try{Poll();}catch(Exception ex){Stop();Error(ex.Message);}};
@@ -257,7 +260,8 @@ sealed partial class Popup:Form
                 case "hello":
                     if(ready)return;
                     ready=true;
-                    Post(new{type="init",library=lib,keys=Input.All,jumps=Input.Keys.Keys,refs=References(),rooms=rooms.All(),selected=rooms.SavedSelection});
+                    var version=typeof(Popup).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0];
+                    Post(new{type="init",version,visuals,visualWarning,library=lib,keys=Input.All,jumps=Input.Keys.Keys,refs=References(),rooms=rooms.All(),selected=rooms.SavedSelection});
                     if(!checking)
                     {
                         BindIdle();timer.Start();
@@ -273,6 +277,17 @@ sealed partial class Popup:Form
                 case "drag":
                     if(Busy){manualPosition=true;restoreCorner=null;}
                     ReleaseCapture();SendMessage(Handle,0xA1,2,0);break;
+                case "visualScene" when !Busy:
+                    using(var image=typeof(Popup).Assembly.GetManifestResourceStream("RobAFK.VisualScene.jpg")!)
+                    {
+                        byte[] jpeg=new byte[checked((int)image.Length)];
+                        image.ReadExactly(jpeg);
+                        Post(new{type="visualScene",jpeg});
+                    }
+                    break;
+                case "previewSight":PreviewSight(msg);break;
+                case "visuals" when !Busy:SetVisuals(msg,true);break;
+                case "visualPixels" when !Busy:SetVisuals(msg,false);break;
                 case "save" when !Busy:Save(msg.GetProperty("library").Deserialize<Library>(Json)!);break;
                 case "split" when !Busy:
                     Post(new{type="split",route=Checkpoints.Split(msg.GetProperty("route").Deserialize<Route>(Json)!)});break;
@@ -280,7 +295,7 @@ sealed partial class Popup:Form
                 case "reference" when !Busy:SaveReference(msg);break;
                 case "discardRef" when !Busy:ClearImages();break;
                 case "diagnostics":ShowDiagnostics();break;
-                case "learn" or "map" or "sample" or "pilot" or "singleTrip" or "roomSettings" or "selectRoom" or "clearProgress" or "confirmTable" or "resolveStorage" when !Busy:
+                case "learn" or "map" or "sample" or "pilot" or "singleTrip" or "roomSettings" or "selectRoom" or "clearProgress" or "forgetStart" or "confirmTable" or "resolveStorage" when !Busy:
                     RoomAction(action,msg);break;
                 case "record" or "run" or "test" or "jump" when !Busy:
                     Start(action,msg.GetProperty("route").Deserialize<Route>(Json)!,msg.GetProperty("section").GetInt32());
@@ -291,6 +306,7 @@ sealed partial class Popup:Form
                 case "pause":Pause(false);break;
                 case "resume":Pause(true);break;
                 case "resumeHarvested":Pause(true,msg.GetProperty("table").GetInt32());break;
+                case "setStart":Pause(true,setStart:true);break;
             }
         }catch(Exception ex){Error(ex.Message);}
     }
@@ -321,6 +337,7 @@ sealed partial class Popup:Form
     {
         if(EndAt!=null&&DateTimeOffset.Now>=EndAt){Stop("Overnight farming finished.");return;}
         if(signal.WaitOne(0))Reveal();
+        VisualTick();
         long now=Now;
         if(request!=null){CalibrationTick(now);return;}
         if(pending is { } r)
@@ -339,6 +356,7 @@ sealed partial class Popup:Form
 
                 if(task is "learn" or "map" or "sample"){
                     var prior=task=="map"&&rooms.Selected!=Guid.Empty?rooms.Map(rooms.Selected):null;
+                    sampleScale=task=="sample"?new FrameScale(activeRoom!.References.ToDictionary(r=>r.Key)):null;
                     learner=new LearnRoom(r.Name,r.Deposit,vision,task=="map",prior);
                     capture=new Recorder(true){KeyPressed=learner.Press};
                 }else capture=new Recorder(r.Motion);
@@ -367,7 +385,7 @@ sealed partial class Popup:Form
                 if(!GameFocused()){Stop("Learning stopped because ROB RUN lost focus. No room was saved.");return;}
                 if(now-takeStart>=300000){Stop("Learning stopped at five minutes. Try a shorter pass.");return;}
                 if(learner.Due((int)(now-takeStart))){
-                    using var frame=game.Capture();
+                    using var frame=sampleScale==null?game.Capture():sampleScale.Normalize(game.Capture());
                     learner.Observe(frame,(int)(now-takeStart),capture.Walking);
                     if(learner.AutoFinish){FinishLearning();return;}
                 }
@@ -398,7 +416,8 @@ sealed partial class Popup:Form
             }
             if(s.Paused&&last?.Paused!=true){
                 if(!Visible)Reveal();
-                if(task=="pilot"&&s.Message.Length>0)tray.ShowBalloonTip(5000,"Autopilot paused",s.Message,ToolTipIcon.Warning);
+                if(task=="pilot"&&s.Message.Length>0)tray.ShowBalloonTip(5000,"Autopilot paused",
+                    s.Pilot?.CanSetStart==true?"Save your starting corner or try again at a table.":s.Message,ToolTipIcon.Warning);
             }
             Report(s);
         }
@@ -441,7 +460,7 @@ sealed partial class Popup:Form
         }
         if(high)timeEndPeriod(1);
     }
-    void Pause(bool? resume=null,int harvested=0)
+    void Pause(bool? resume=null,int harvested=0,bool setStart=false)
     {
         lock(gate)
         {
@@ -452,7 +471,7 @@ sealed partial class Popup:Form
             {
                 game.Activate();
                 if(!GameFocused()){Error("Focus ROB RUN, then use the start shortcut to resume.");return;}
-                run.Resume(Now,harvested);
+                run.Resume(Now,harvested,setStart);
             }
             else run.Pause(Now);
         }
@@ -533,6 +552,7 @@ sealed partial class Popup:Form
     {
         if(!quitting && e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Hide();return;}
         quitting=true;timer.Stop();
+        ReleaseVisuals();
         StayAwake(false);
         if(capture!=null){game.Record(0,null);capture=null;}
         learner?.Dispose();

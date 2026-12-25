@@ -38,7 +38,10 @@ internal sealed record WalkCursor(int At,int Next,string[] Held)
 // input or capture. All views compete, even ones unsafe to resume from.
 internal sealed class RouteLocator
 {
-    internal sealed record Spot(int Leg,Waypoint Point,bool Allowed);
+    internal sealed record Spot(int Leg,Waypoint Point,bool Allowed)
+    {
+        public bool Home=>Leg==-1;
+    }
     internal sealed record Pick(Spot? Spot,bool Ambiguous=false,string Error="");
     readonly Spot[] views;
     Task<Pick>? scan;
@@ -56,20 +59,38 @@ internal sealed class RouteLocator
         var list=new List<Spot>();
         for(int leg=0;leg<room.Legs.Length;leg++)
         {
+            var path=paths[leg];
+            bool last=leg==paths.Length-1;
             foreach(var point in room.Legs[leg].Waypoints)
-                list.Add(new(leg,point,point.View.Patches.Length>=4&&WalkCursor.CanJoin(paths[leg],point.At)));
-            list.Add(new(leg,new(paths[leg].Duration,room.Legs[leg].End),false));
+            {
+                // Frames from the initial wait and the settled end of the
+                // return describe one physical position. Never seek into a
+                // stationary wait, or let those frames compete with home.
+                bool home=leg==0&&!path.Events.Any(e=>e.At<=point.At)||
+                    last&&point.At>=path.Events.LastOrDefault()?.At+350;
+                list.Add(new(home?-1:leg,point,point.View.Patches.Length>=4&&(home||WalkCursor.CanJoin(path,point.At))));
+            }
+            list.Add(new(last?-1:leg,new(path.Duration,room.Legs[leg].End),last));
         }
-        list.Add(new(-1,new(0,room.Start),false));
-        views=list.Any(s=>s.Allowed)?list.ToArray():[];
+        list.Add(new(-1,new(0,room.Start),true));
+        views=list.Any(s=>s.Allowed&&!s.Home)?list.ToArray():[];
     }
     internal static bool Clear(Alignment fit)=>fit.Aligned&&fit.Votes>=4&&fit.Score>=.62&&
         Math.Abs(fit.X)<=6&&Math.Abs(fit.Y)<=6;
     internal static Pick Choose(Spot? best,Alignment? fit,double second)
     {
-        if(best==null||fit==null||!best.Allowed||!Clear(fit))return new(null,fit is {Score:>=.48});
+        if(best==null||fit==null||!best.Allowed||!Clear(fit))
+            return new(null,fit is {Score:>=.48}&&second>0&&fit.Score-second<.105);
         if(fit.Score-second<.105)return new(null,true);
         return new(best);
+    }
+    internal static Pick Rank(IEnumerable<(Spot Spot,Alignment Fit)> candidates)
+    {
+        var ranked=candidates.Where(c=>c.Fit.Aligned).OrderByDescending(c=>c.Fit.Score).ToArray();
+        if(ranked.Length==0)return new(null);
+        var best=ranked[0];
+        var second=ranked.Skip(1).Where(c=>!best.Spot.Home||!c.Spot.Home).Select(c=>c.Fit.Score).FirstOrDefault();
+        return Choose(best.Spot,best.Fit,second);
     }
     Pick Search(Mat thumb,int ticket)
     {
@@ -77,21 +98,14 @@ internal sealed class RouteLocator
         {
             try
             {
-                Spot? best=null;
-                Alignment? top=null;
-                double second=0;
+                var candidates=new List<(Spot,Alignment)>();
                 foreach(var spot in views)
                 {
                     if(Volatile.Read(ref generation)!=ticket)return new(null);
                     var fit=spot.Point.View.Locate(thumb,12);
-                    if(!fit.Aligned)continue;
-                    if(top==null||fit.Score>top.Score)
-                    {
-                        second=top?.Score??0;top=fit;best=spot;
-                    }
-                    else second=Math.Max(second,fit.Score);
+                    if(fit.Aligned)candidates.Add((spot,fit));
                 }
-                return Choose(best,top,second);
+                return Rank(candidates);
             }
             catch(Exception ex){return new(null,Error:ex.Message);}
         }
@@ -116,7 +130,7 @@ internal sealed class RouteLocator
                 var spot=now-queued<=750?result.Spot:null;
                 if(spot!=null&&Clear(spot.Point.View.Locate(thumb,12)))
                 {
-                    votes=ReferenceEquals(spot,previous)?votes+1:1;
+                    votes=ReferenceEquals(spot,previous)||spot.Home&&previous?.Home==true?votes+1:1;
                     previous=spot;
                     if(votes>=2)return spot;
                 }

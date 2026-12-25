@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace RobAFK;
 
-internal record PilotSettings(double Minutes=30,bool Afk=false,bool Deposit=true,bool Recover=true,int Limit=1,int Delay=5)
+internal record PilotSettings(double Minutes=30,bool Afk=false,bool Deposit=true,bool Recover=true,int Limit=1,int Delay=5,bool WaitForAll=true)
 {
     public void Validate()
     {
@@ -46,7 +46,7 @@ internal record ReturnObstacle(Reference Pot,Reference Wall)
 }
 internal record ResumePoint(int Collected,bool Carrying,long SavedAt,TransferReceipt? Transfer=null,int PendingTable=0);
 internal record RoomSummary(Guid Id,string Name,int Tables,bool Storage,PilotSettings Settings,int Collected,bool Carrying,
-    bool NeedsHarvest=false,bool InStorage=false,bool Unloaded=false,int PendingTable=0)
+    bool NeedsHarvest=false,bool InStorage=false,bool Unloaded=false,int PendingTable=0,bool LocalStart=false)
 {
     public bool BuiltIn=>Id==BuiltInRoom.Id;
 }
@@ -111,6 +111,9 @@ internal sealed class Rooms(string folder)
     internal CornerApproach? Corner(Guid id)=>Read<CornerApproach>(id,".corner")??
         (id==BuiltInRoom.Id?BuiltInRoom.Default.Corner:null);
     internal void SaveCorner(Guid id,CornerApproach corner)=>Write(id,".corner",corner);
+    internal Landmark? LocalStart(Guid id)=>Read<Landmark>(id,".start");
+    internal void SaveStart(Guid id,Landmark start)=>Write(id,".start",start);
+    internal void ForgetStart(Guid id)=>File.Delete(FileName(id,".start"));
     public Dictionary<int,Landmark> ExtraViews(Guid id)=>Read<Dictionary<int,Landmark>>(id,".views")??
         (id==BuiltInRoom.Id?new(BuiltInRoom.Default.Views):[]);
     public void RememberView(Guid id,int table,Landmark mark)
@@ -152,7 +155,7 @@ internal sealed class Rooms(string folder)
         foreach(var id in ids)
         {
             var progress=Progress(id);
-            result.Add(Get(id) with{Collected=progress.Collected,Carrying=progress.Carrying,
+            result.Add(Get(id) with{Collected=progress.Collected,Carrying=progress.Carrying,LocalStart=File.Exists(FileName(id,".start")),
                 InStorage=progress.Transfer!=null,Unloaded=progress.Transfer?.Empty==true,PendingTable=progress.PendingTable});
         }
         return result;
@@ -175,13 +178,14 @@ internal record Landmark(Reference[] Patches)
         Cv2.Resize(frame,result,new OpenCvSharp.Size(400,225),0,0,InterpolationFlags.Area);
         return result;
     }
-    public static Landmark Learn(Mat small)
+    public static Landmark Learn(Mat small,bool corner=false)
     {
         var choices=new List<(double Quality,Rect Box)>();
         for(int y=25;y<=150;y+=22)
         for(int x=12;x<=345;x+=32)
         {
             if(x<60&&y<57||x>93&&x<191&&y>68||x>=176&&x<265&&y>=85)continue;
+            if(corner&&y>=113&&(x<90||x>260))continue;
             var box=new Rect(x,y,44,32);
             using var crop=new Mat(small,box);
             Cv2.MeanStdDev(crop,out _,out var deviation);

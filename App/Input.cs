@@ -30,6 +30,8 @@ internal sealed class RobRun:IGame
         if(stroke.Key is "Cursor" or "VerifyCursor")
         {
             var p=new Point(stroke.X,stroke.Y);
+            if(!stroke.ClientSize.IsEmpty&&ScreenBounds?.Size!=stroke.ClientSize)
+                throw new InvalidOperationException("Game size changed. Stop and restart before depositing.");
             if(!Focused()||!GameFrame.ClientToScreen(target.Window,ref p))
                 throw new InvalidOperationException("Container window lost focus.");
             if(stroke.Key=="Cursor")Cursor.Position=p;
@@ -118,6 +120,19 @@ internal static class Input
     public static bool Focused((nint Window,uint Pid) target)
         =>target.Window!=0 && GetForegroundWindow()==target.Window &&
           GetWindowThreadProcessId(target.Window,out var pid)!=0 && pid==target.Pid;
+
+    internal static (nint Window,uint Pid) ForegroundGame(nint window)
+    {
+        if(window==0||GetWindowThreadProcessId(window,out var pid)==0)return default;
+        try
+        {
+            using var process=Process.GetProcessById((int)pid);
+            if(process.ProcessName.Equals("ROB RUN",StringComparison.OrdinalIgnoreCase)&&process.MainWindowHandle==window)
+                return (window,pid);
+        }
+        catch(Exception e) when(e is InvalidOperationException or ArgumentException or Win32Exception){}
+        return default;
+    }
 
     public static void Listen(nint hwnd)
     {

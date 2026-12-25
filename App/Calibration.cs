@@ -65,7 +65,7 @@ sealed partial class Popup
         if(!GameFocused()){CancelCalibration("Focus ROB RUN before capture.");return;}
         try
         {
-            using var frame=game.Capture();
+            using var frame=validating?new LiveVision(vision,game.Capture).Frame():game.Capture();
             if(pair)
             {
                 if(first)

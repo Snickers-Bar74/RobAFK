@@ -34,17 +34,20 @@ sealed partial class Popup
         var zones=new List<Rectangle>();
         foreach(var r in references)
         {
-            if(r.Width!=game.Width||r.Height!=game.Height)continue;
-            if(r.Key is not ("hud" or "harvest" or "progress")&&
+            if(r.Key is not ("hud" or "harvest" or "progress" or "growMenu")&&
                !(deposit&&r.Key is "grid" or "inventory" or "bagTitle" or "container" or "furniture"))continue;
-            var zone=new Rectangle(game.Left+r.X,game.Top+r.Y,r.W,r.H);
-            zone.Inflate(12,12);
-            zones.Add(zone);
-            if(r.Key=="grid")
+            foreach(var view in Viewport.Options(game.Size,new(r.Width,r.Height)))
             {
-                // The personal Bag can shift towards the middle when opened alone.
-                zone.X=game.Left+(game.Width-zone.Width)/2;
+                var zone=view.Project(r);
+                zone.Offset(game.Location);
+                zone.Inflate(12,12);
                 zones.Add(zone);
+                if(r.Key=="grid")
+                {
+                    // The personal Bag can shift towards the middle when opened alone.
+                    zone.X=game.Left+(game.Width-zone.Width)/2;
+                    zones.Add(zone);
+                }
             }
         }
         long Covered(Rectangle box)

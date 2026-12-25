@@ -2,7 +2,7 @@ using OpenCvSharp;
 
 namespace RobAFK;
 
-internal record PilotProgress(int Tables,int Collected,int Growing,int Active,bool Carrying,bool Depositing,bool Returning,int PendingTable,bool Locating,int Fill);
+internal record PilotProgress(int Tables,int Collected,int Growing,int Active,bool Carrying,bool Depositing,bool Returning,int PendingTable,bool Locating,int Fill,bool CanSetStart);
 
 // The learned inputs provide an approach to each target. A matching local
 // landmark and a usable prompt must agree before an interaction is allowed.
@@ -32,6 +32,10 @@ internal sealed class Autopilot:ICycle
     readonly Action<Stroke> send;
     readonly Timeline[] paths;
     readonly RouteLocator locator;
+    Landmark? localStart,learningStart;
+    bool canSetStart,requestedStart,learning;
+    readonly bool fromCorner;
+    bool checkingCorner,allowAutoSave;
     Waypoint? entry;
     bool missedStorage;
     bool followedPath;
@@ -73,15 +77,18 @@ internal sealed class Autopilot:ICycle
     public bool Partial{get;private set;}
     public PilotProgress? Progress=>!started?null:new(route.Tables,mask,growing,
         state!=State.Locate&&!Done&&index<route.Tables?index+1:0,carrying,
-        AtStorage&&!Skip,AtEnd&&!Done,pendingTable,state==State.Locate,sample?.Percent??0);
-    public string ResumeHint=>deposit&&carrying&&(AtStorage||receipt!=null)?
+        AtStorage&&!Skip,AtEnd&&!Done,pendingTable,state==State.Locate,sample?.Percent??0,canSetStart);
+    public string ResumeHint=>canSetStart?"Face the starting wall and confirm your corner.":checkingCorner?
+        "Return to your corner, close menus and resume.":deposit&&carrying&&(AtStorage||receipt!=null)?
         "Leave the nightstand inventory open or face Open, then resume. RobAFK will recheck the bag.":
         locator.Available?"Hold still on the mapped walk, or face Harvest at a table. Then resume.":
         "Face a mapped table or the starting corner, then resume.";
     public string Problem{get;private set;}="";
     public string Detail=>state switch{
-        State.Locate when locator.Confirming=>"Checking walk position",
-        State.Locate when locator.Ambiguous=>"Looking for a clear match",
+        State.Locate when learning=>"Saving corner · Hold still",
+        State.Locate when checkingCorner=>"Checking corner · Hold still",
+        State.Locate when locator.Confirming=>"Checking position · Hold still",
+        State.Locate when locator.Ambiguous=>"Finding you · Hold still",
         State.Detour or State.DetourCheck=>"Walking past the planter",
         State.CornerTurn or State.CornerCheck or State.CornerStep=>"Lining up with the starting corner",
         State.Locate=>"Finding position",State.Probe=>"Repositioning",State.Walk=>route.Label(index)+" · navigating",
@@ -92,15 +99,17 @@ internal sealed class Autopilot:ICycle
         _=>"Checking bag space"
     };
 
-    public Autopilot(RoomMap map,PilotSettings options,Rooms rooms,LiveVision eyes,Action<Stroke> send)
+    public Autopilot(RoomMap map,PilotSettings options,Rooms rooms,LiveVision eyes,Action<Stroke> send,bool fromCorner=false)
     {
         this.map=map;this.options=options;this.rooms=rooms;this.eyes=eyes;this.send=send;
+        this.fromCorner=fromCorner;
         route=map.Route;
         route.Validate();options.Validate();
         deposit=route.Deposit&&options.Deposit;
         if(route.Parts.Length!=map.Legs.Length)throw new InvalidDataException("Learn this room again.");
         paths=route.Parts.Select(p=>SmartRun.Smooth(Timeline.Build(route with{Parts=[p.TakeWhile(s=>s.Key!="E").ToArray()]}))).ToArray();
         locator=new(map,paths,options.Recover);
+        localStart=rooms.LocalStart(map.Id);
         if(options.Recover)obstacle=rooms.Obstacle(map.Id);
         if(options.Recover)corner=rooms.Corner(map.Id);
         extraViews=options.Recover?rooms.ExtraViews(map.Id):[];
@@ -113,6 +122,12 @@ internal sealed class Autopilot:ICycle
     public void Start(long now)
     {
         var previous=rooms.Progress(map.Id);
+        // A resume in the middle of a walk must still use the route locator.
+        // Never relearn an arbitrary position on an unattended repeat.
+        checkingCorner=fromCorner&&(!started||checkingCorner||Done)&&!requestedStart&&
+            previous is {Collected:0,Carrying:false,PendingTable:0,Transfer:null};
+        allowAutoSave=checkingCorner&&!started&&localStart==null;
+        learning=requestedStart;requestedStart=canSetStart=false;learningStart=null;
         detoured=false;obstacleVotes=0;
         cornerTried=false;cornerVotes=0;
         mask=previous.Collected&all;carrying=previous.Carrying;
@@ -125,6 +140,76 @@ internal sealed class Autopilot:ICycle
         Enter(State.Locate,now);
     }
     public void CancelSample(){observer.Reset();locator.Reset();sample?.Dispose();sample=null;}
+    public void RequestStart()
+    {
+        if(!canSetStart)throw new InvalidOperationException("Only set the corner at the start of a fresh pass.");
+        requestedStart=true;
+    }
+    Alignment Home(Mat thumb)
+    {
+        var original=map.Start.Home(thumb);
+        if(original.Aligned||localStart==null)return original;
+        var local=localStart.Locate(thumb,14);
+        return local.Aligned&&local.Votes>=4&&local.Score>=.60?local:original;
+    }
+    // The first wall check should not compete with table or walking views.
+    // On another PC the wall may look different. Require a familiar bearing
+    // and scenery before automatically saving a new local view.
+    void CheckCorner(Mat frame,Mat thumb,long now)
+    {
+        if(!NoPrompt(frame)||eyes.Has("growMenu")&&eyes.Check(frame,"growMenu").Found||
+            eyes.Has("bagTitle")&&Vision.Find(frame,eyes.Template("bagTitle") with{Margin=800}).Found)
+        {Fail("A prompt or menu is open.");return;}
+        var home=Home(thumb);
+        if(home.Aligned)
+        {
+            if(++confirmed>=3)AtStartingCorner(now);
+            return;
+        }
+        confirmed=0;
+        if(now-since<450)return;
+        if(allowAutoSave&&FamiliarCorner(frame,home))
+        {
+            learning=true;Enter(State.Locate,now);LearnStart(frame,thumb,now);return;
+        }
+        if(now-since>=1500)
+        {
+            canSetStart=true;
+            Fail("The corner looks different on this PC.");
+        }
+    }
+    bool FamiliarCorner(Mat frame,Alignment home)=>corner!=null&&home.Votes>=2&&
+        Math.Abs(home.X)<=22&&Math.Abs(home.Y)<=26&&
+        Vision.Find(frame,corner.Compass with{X=corner.Compass.X+corner.CompassShift,Margin=16}).Found;
+    void LearnStart(Mat frame,Mat thumb,long now)
+    {
+        if(mask!=0||carrying||receipt!=null||pendingTable!=0||!NoPrompt(frame)||
+           eyes.Has("growMenu")&&eyes.Check(frame,"growMenu").Found||
+           eyes.Has("bagTitle")&&Vision.Find(frame,eyes.Template("bagTitle") with{Margin=800}).Found)
+        {Fail("Stand at the starting wall with all menus and prompts closed.");return;}
+        if(now-since>3500){Fail("Hold the view still at a distinctive corner.");return;}
+        if(learningStart==null)
+        {
+            // Ignore chat, the popup and the lower corners. Keep landmarks
+            // distributed across the scene, away from the character.
+            var patches=Landmark.Learn(thumb,corner:true).Patches;
+            if(patches.Length<4||patches.Max(p=>p.X)-patches.Min(p=>p.X)<96)
+            {Fail("Include more of the wall and corner in the view.");return;}
+            learningStart=new(patches);confirmed=0;return;
+        }
+        var fit=learningStart.Locate(thumb,8);
+        if(!RouteLocator.Clear(fit)||fit.Score<.82||Math.Abs(fit.X)>2||Math.Abs(fit.Y)>2)
+        {learningStart=null;confirmed=0;return;}
+        if(++confirmed<3)return;
+        if(checkingCorner&&!FamiliarCorner(frame,map.Start.Home(thumb)))
+        {
+            canSetStart=true;
+            Fail("The starting view changed. Hold still in the corner.");return;
+        }
+        rooms.SaveStart(map.Id,learningStart);
+        localStart=learningStart;learningStart=null;learning=false;canSetStart=false;
+        Enter(State.Locate,now,150);
+    }
     void Mark()=>rooms.Mark(map.Id,mask,carrying,receipt,pendingTable);
     public void ConfirmTable(int table)
     {
@@ -224,6 +309,7 @@ internal sealed class Autopilot:ICycle
         if(spot!=null)
         {
             locator.Reset();
+            if(AtEnd&&spot.Home){Next(now);return true;}
             if(spot.Leg!=index)return false;
             rejoined|=1<<index;
             Walk(now,spot.Point);
@@ -263,7 +349,7 @@ internal sealed class Autopilot:ICycle
         if(state!=State.Locate&&AtStorage&&!Skip){BeginStorage(now);return;}
         using var thumb=Landmark.Thumbnail(frame);
         if(state==State.Locate){Locate(frame,thumb,now);return;}
-        var view=AtEnd?map.Start.Home(thumb):map.Legs[index].End.Locate(thumb);
+        var view=AtEnd?Home(thumb):map.Legs[index].End.Locate(thumb);
         if(AtStorage&&Skip)
         {
             if(eyes.Check(frame,"container").Found||view.Aligned)
@@ -450,8 +536,10 @@ internal sealed class Autopilot:ICycle
     // Require three stable views and a clear lead over the next best match.
     void Locate(Mat frame,Mat thumb,long now)
     {
+        if(learning){LearnStart(frame,thumb,now);return;}
+        if(checkingCorner){CheckCorner(frame,thumb,now);return;}
         int match=-2;
-        var home=map.Start.Home(thumb);
+        var home=Home(thumb);
         var prompt=eyes.Check(frame,"harvest");
         if(SelectionUnclear(prompt,now))return;
         if(prompt.Found||prompt.Dim)
@@ -498,6 +586,7 @@ internal sealed class Autopilot:ICycle
             if(spot!=null)
             {
                 ConfirmGameplay();
+                if(spot.Home){AtStartingCorner(now);return;}
                 index=spot.Leg;
                 int earlier=(1<<Math.Min(index,route.Tables))-1;
                 wrap=(mask&earlier)!=earlier;
@@ -516,21 +605,25 @@ internal sealed class Autopilot:ICycle
         if(match!=-2&&++confirmed>=3)
         {
             ConfirmGameplay();
-            if(match==-1)
-            {
-                if(mask==all&&(!deposit||!carrying))
-                {
-                    index=paths.Length-1;Next(now);return;
-                }
-                Walk(now);return;
-            }
+            if(match==-1){AtStartingCorner(now);return;}
             index=match;
             wrap=(mask&((1<<index)-1))!=((1<<index)-1);
             retries=replays=cameraTries=0;probe=null;
             Enter(State.Align,now,100);return;
         }
-        if(now-since>=5000)Fail(locator.Ambiguous?"Several views look alike. Face Harvest at a table or return to the starting corner.":
-            "Face a mapped table with Harvest visible or return to the starting corner.");
+        if(now-since>=5000)
+        {
+            canSetStart=mask==0&&!carrying&&receipt==null&&pendingTable==0&&NoPrompt(frame);
+            Fail(locator.Ambiguous?"Two different route positions still match.":prompt.Found||prompt.Dim?
+                "Harvest is visible but the table is unclear. Try a different table.":"Could not identify the starting view.");
+        }
+    }
+    void AtStartingCorner(long now)
+    {
+        checkingCorner=false;
+        locator.Reset();
+        if(mask==all&&(!deposit||!carrying)){index=paths.Length-1;Next(now);return;}
+        index=0;Walk(now);
     }
     void BeginStorage(long now,bool open=false)
     {
@@ -777,7 +870,7 @@ internal sealed class Autopilot:ICycle
                             detourStep==0&&!obstacle!.Matches(frame))
                         {Fail("Return path changed.");break;}
                         using var small=Landmark.Thumbnail(frame);
-                        if(map.Start.Home(small).Aligned){Enter(State.Align,now,200);break;}
+                        if(Home(small).Aligned){Enter(State.Align,now,200);break;}
                         var (key,ms)=detourStep switch{0=>("D",220),1=>("W",500),_=>("A",200)};
                         Command(new(0,key,true));
                         Enter(State.Detour,System.Diagnostics.Stopwatch.GetElapsedTime(0,System.Diagnostics.Stopwatch.GetTimestamp()).Ticks/TimeSpan.TicksPerMillisecond,ms);

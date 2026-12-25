@@ -1,12 +1,15 @@
 const paths={
-close:'M6 6l12 12M6 18 18 6',arrow:'M4 12h16m-6-6 6 6-6 6',route:'M9 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM21 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM9 5h8.5a3.5 3.5 0 0 1 0 7h-11a3.5 3.5 0 0 0 0 7H15',
+close:'M6 6l12 12M6 18 18 6',arrow:'M4 12h16m-6-6 6 6-6 6',
 back:'M20 12H4m7-7-7 7 7 7',down:'M6 9l6 6 6-6',pen:'M4 16 17 3l4 4-13 13-5 1zM14 6l4 4',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 6v6l4 2',jump:'M4 20h16M12 16V3M6 9l6-6 6 6M5 13v2m14-2v2',repeat:'M3 11V9q0-4 4-4h13m-4-4 4 4-4 4M21 13v2q0 4-4 4H4m4-4-4 4 4 4',play:'M6 4Q6 2 8 3L21 11Q22 12 21 13L8 21Q6 22 6 20Z',pause:'M6 4h4v16H6zM14 4h4v16h-4z',stop:'M5 5h14v14H5z',plus:'M4 12h16M12 4v16',check:'M3 12l6 6L21 6',mouse:'M5 9a7 7 0 1 1 14 0v6a7 7 0 1 1-14 0zM12 6v4',flag:'M5 21V3l14 4-14 6',expand:'M4 10V4h6m4 0h6v6M4 14v6h6m4 0h6v-6',trash:'M3 6h18M6 6l1 15h10l1-15M9 6V3h6v3m-5 4v7m4-7v7',return:'M20 5v6a4 4 0 0 1-4 4H4m5-5-5 5 5 5',more:'M5 12v.2M12 12v.2M19 12v.2',next:'M5 5l10 7-10 7zM18 5v14'};
+paths.target='M3 9V5a2 2 0 0 1 2-2h4m6 0h4a2 2 0 0 1 2 2v4m0 6v4a2 2 0 0 1-2 2h-4m-6 0H5a2 2 0 0 1-2-2v-4m6-3h6m-3-3v6';
+paths.store='M3 10h18v10H3zM2 10l3-6h14l3 6M9 14h6';
 const icon=(k,s=17)=>'<svg aria-hidden="true" width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="'+(['play','pause','stop'].includes(k)?'currentColor':'none')+'" stroke="currentColor" stroke-width="'+(k=='more'?3.5:1.8)+'" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[k]+'"/></svg>';
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const btn=(act,t,c='pill',tip='')=>'<button class="'+c+'" data-act="'+act+'" '+(tip?'title="'+tip+'" aria-label="'+tip+'"':'')+'>'+t+'</button>';
-const dot='<i class="dot"></i>',brand=icon('route',21);
+const dot='<i class="dot"></i>',brand='<svg class="routeMark" aria-hidden="true" width="21" height="21" viewBox="110 167 1004 1004" fill="currentColor"><path d="M321 254H846C983 254 1095 360 1095 500C1095 642 980 756 838 756H759L1049 1053Q1068 1086 1033 1086H862Q829 1086 807 1064L537 788Q511 764 476 764H154C130 764 124 746 136 728L210 621Q237 583 297 583H817C921 583 921 437 821 437H178C160 437 157 426 166 414L256 285Q279 254 321 254Z"/></svg>';
 const closeButton=()=>btn('hide',icon('close',20),'icon close','Close popup');
-const chromeBar=(name='')=>'<header>'+(name?btn('back',icon('back',19),'icon','Back')+name:brand+'RobAFK')+'<em></em>'+closeButton()+'</header>';
+const visualMenu=()=>typeof displayUI==='undefined'?'':btn('visuals','Visuals','link visualLink'+(displayUI.isOn()?' visualOn':''));
+const chromeBar=(name='',tools='')=>'<header>'+(name?btn('back',icon('back',19),'icon','Back')+name:brand+'RobAFK')+'<em></em>'+(!name&&screen==='home'?visualMenu():tools)+closeButton()+'</header>';
 const panel=(body,cls='')=>'<section class="panel '+cls+'">'+body+'</section>';
 const row=(i,label,v)=>'<div class="row">'+icon(i,18)+label+'<em></em>'+v+'</div>';
 const tog=(a,x,t)=>'<button class="switch" data-act="'+a+'" role="switch" aria-label="'+t+'" aria-checked="'+x+'"></button>';
@@ -36,7 +39,7 @@ function settingsFooter(){
 function builtInMacro(){
  const r=profiles.find(p=>p.builtIn);
  if(!r)return '';
- return btn('selectRoom:'+r.id,'<div>'+esc(r.name)+' + nightstand<small>Built-in macro · 1920 × 1080</small></div><em></em>'+icon('arrow'),'route');
+ return btn('selectRoom:'+r.id,'<div>'+esc(r.name)+' + nightstand<small>Built-in macro · Automatic scaling</small></div><em></em>'+icon('arrow'),'route');
 }
 function home(){
  let r=current();
@@ -87,9 +90,10 @@ function editStep(){
  (s?'<div class="inline">'+(step>0?btn('up','Move up'):'')+(step<p.length-1?btn('down','Move down'):'')+btn('insert','Insert after')+btn('move','Move to…')+'</div>':'')+
  actions(s?btn('remove',icon('trash',16)+'Delete'):btn('back','Cancel'),main('update',s?'Apply changes':'Add step')));
 }
+let version='';
 function settings(){
  let list=Array.from({length:11},(_,i)=>'F'+(i+1));
- return panel(chromeBar('Settings')+'<div class="inline">'+btn('calibrate','Calibration')+btn('diagnostics','Failure images')+'</div>'+'<div class="surface spaced">'+['Start / pause','Next table','Finish recording','Stop all','Show / hide'].map((label,i)=>row(['repeat','next','check','stop','expand'][i],label,select('key'+i,label,list,hot(i)))).join('')+row('jump','Jump key',select('jump','Jump key',jumps,db.jump))+'</div><p class="info">Use different function keys. Jump only sends one jump every two minutes while ROB RUN has focus.</p>'+actions(btn('jump','Jump only'),main('saveSettings','Save settings')));
+ return panel(chromeBar('Settings · '+esc(version))+'<div class="inline">'+btn('calibrate','Calibration')+btn('diagnostics','Failure images')+'</div>'+'<div class="surface spaced">'+['Start / pause','Next table','Finish recording','Stop all','Show / hide'].map((label,i)=>row(['repeat','next','check','stop','expand'][i],label,select('key'+i,label,list,hot(i)))).join('')+row('jump','Jump key',select('jump','Jump key',jumps,db.jump))+'</div><p class="info">Use different function keys. Jump only sends one jump every two minutes while ROB RUN has focus.</p>'+actions(btn('jump','Jump only'),main('saveSettings','Save settings')));
 }
 function tableStrip(p){
  const tiles=Array.from({length:p.tables},(_,i)=>{
@@ -111,6 +115,13 @@ function pilotStatus(p){
   (bag|| (status.transferred?status.transferred+' moved':''))+'</div>'+
   (status.paused&&p.pendingTable?harvestQuestion(p.pendingTable,true):'');
 }
+function cornerPause(){
+ return panel('<header>'+icon('flag',19)+'Paused<em></em>'+closeButton()+'</header>'+
+  '<h2 class="spaced">The corner looks different</h2>'+
+  '<p class="info">Stand in your usual corner and face the wall'+(room().builtIn?' near 208°':'')+'. Hold still for 5 seconds so RobAFK can remember this view.</p>'+
+  actions(main('setStart','Use this corner &amp; start'), '')+
+  '<div class="foot">'+btn('resume','Check again · '+hot(0),'link')+'<em></em>'+btn('stop','Stop · '+hot(3),'link')+'</div>','mini cornerPause');
+}
 function harvestQuestion(table,paused){
  return '<div class="interrupted"><span>Did Table '+table+' finish?</span>'+
   btn((paused?'resumeHarvested:':'confirmTable:')+table,paused?'Yes, resume':'Mark harvested','link')+
@@ -118,25 +129,28 @@ function harvestQuestion(table,paused){
 }
 let runUntil=null;
 function mini(){
+ if(kind==='pilot'&&status.paused&&status.pilot?.canSetStart)return cornerPause();
  if(['learn','map','sample'].includes(kind))return panel('<div class="flex">'+dot+'<div><b>'+(kind==='sample'?'Learn harvest':kind==='map'?'Walk only':'Learn room')+'</b><small>'+esc(status.detail)+'</small></div><em></em><span class="clock">'+tm(status.seconds)+'</span></div>'+
  (status.phase==='learn'?'<p class="info">'+(kind==='sample'?'':status.passed+(kind==='map'?' tables marked':' interactions seen')+' · '+hot(2)+' to finish · ')+hot(3)+' to cancel</p>'+(status.message?'<p class="info">'+esc(status.message)+'</p>':''):actions(btn('stop','Cancel'),'','')),'mini');
  let recording=kind==='record',take=status.phase==='record',titleText=recording?'Recording':kind==='jump'?'Anti-AFK':kind==='test'?'Testing route':kind==='pilot'?room().name:current().name;
+ const countdown=kind==='pilot'&&status.phase==='waiting'&&status.detail==='Starts in';
+ const detail=countdown?(learningCorner?'Hold still · Saving corner in':'Hold still · Starting in'):status.detail;
  let end=retake!==-1||marker===draft?.parts.length-1;
  let controls=take?actions(btn('finish','Review <kbd>'+hot(2)+'</kbd>'),end?'':main('next',(marker+1>=countOf(draft)?title(draft,marker+1):'Next table')+' <kbd>'+hot(1)+'</kbd>')):
  actions(status.phase==='arming'?'':btn(status.paused?'resume':'pause',status.paused?'Resume':'Pause'),btn('stop','Stop all <kbd>'+hot(3)+'</kbd>'));
- return panel('<div class="flex">'+(recording?dot:icon('clock',19))+'<div class="overflow"><b class="overflow">'+esc(titleText)+'</b><small>'+esc(take?title(draft,marker):status.detail)+'</small></div><em></em><span class="clock">'+tm(status.seconds)+'</span>'+closeButton()+'</div>'+
+ return panel('<div class="flex">'+(recording?dot:icon('clock',19))+'<div class="overflow"><b class="overflow">'+esc(titleText)+'</b><small>'+esc(take?title(draft,marker):detail)+'</small></div><em></em><span class="clock">'+tm(status.seconds)+'</span>'+closeButton()+'</div>'+
  (status.pilot?pilotStatus(status.pilot):status.guided&&kind!=='pilot'?'<div class="foot">'+(status.depositOnly?'':status.passed+' harvested · ')+status.failed+' failures · '+status.transferred+' stacks moved</div>':'')+(status.message?'<p class="info">'+esc(status.message)+'</p>':'')+
  (runUntil?'<div class="foot">Overnight · until '+esc(runUntil)+'<em></em>'+status.completed+' passes</div>':'')+
  (kind==='run'&&status.completed?'<div class="foot">'+status.completed+' runs completed'+(current().limit?' of '+current().limit:'')+'</div>':'')+controls,'mini')
 }
 function view(){
  switch(screen){
+ case 'visuals':return displayUI.page();
  case 'pilot':return pilotPage();
  case 'roomOptions':return roomOptions();
  case 'rooms':return roomList();
  case 'teach':return teachPage();
  case 'schedule':return schedulePage();
- case 'overnight':return overnightPage();
  case 'calibration':return calibration();
  case 'snapshot':return snapshotPage();
  case 'smart':return optionsPage();
@@ -157,7 +171,9 @@ function view(){
  }
 }
 function render(){
- $('app').innerHTML=view();if(screen==='snapshot')wireCrop();
+ $('app').innerHTML=view();
+ if(screen==='visuals')displayUI.paint();else displayUI.stopPreview();
+ if(screen==='snapshot')wireCrop();
  if(notice)$('app').firstElementChild.insertAdjacentHTML('beforeend',message());
  if(document.querySelector('.step-list'))document.querySelector('.step-list').scrollTop=scroll;
 }
@@ -182,8 +198,10 @@ function saveDraft(copy){
  save(next,()=>{draft=null;go('home')})
 }
 function back(){
- if(['teach','rooms','schedule','roomOptions','overnight'].includes(screen))return go('pilot');
- if(screen==='pilot')return go('home');
+ if(screen==='visuals')return displayUI.back();
+ if(['teach','rooms','schedule','roomOptions'].includes(screen))return go('pilot');
+ if(screen==='settings')return go(settingsFrom);
+ if(screen==='pilot')return send('hide');
  if(screen==='snapshot'){send('discardRef');photo=null;return go('calibration')}
  if(screen==='calibration')return go(calFrom);
  if(screen==='smart')return go(smartFrom);
@@ -195,6 +213,8 @@ function back(){
 }
 let beforeRename;
 function act(key){
+ if(key==='visuals')return displayUI.open();
+ if(key.startsWith('vis:'))return displayUI.act(key.slice(4));
  let [a,j]=key.split(':'),n=+j;
  if(['new','manual','rename'].includes(screen)&&a!=='back')remember();
  if(document.querySelector('.step-list'))scroll=document.querySelector('.step-list').scrollTop;
@@ -205,17 +225,12 @@ function act(key){
  case 'learnStorage':newName=$('roomName').value;teachStorage=!teachStorage;render();break;
  case 'learn':returnTo='pilot';send(walkOnly?'map':'learn',{name:$('roomName').value.trim(),storage:teachStorage});break;
  case 'sample':returnTo='pilot';send('sample',{id:room().id});break;
- case 'farm':returnTo='pilot';send('pilot',{id:room().id});break;
- case 'overnight':go('overnight');break;
- case 'hours':$('endTime').value=localTimeAfter(n);break;
- case 'startNight':{
-  const end=new Date($('endTime').value).getTime(),left=end-Date.now();
-  if(!Number.isFinite(end)||left<60000||left>16*3600000)return warn('Choose a stop time between one minute and 16 hours from now.');
-  returnTo='pilot';
-  send('pilot',{id:room().id,until:Math.floor(end/1000)});break;
- }
- case 'singleTrip':returnTo='pilot';send('singleTrip',{id:room().id});break;
+ case 'farm':startFarm();break;
+ case 'mode':farmMode=j;go('pilot');break;
+ case 'hours':nightEnd=localTimeAfter(n);go('pilot');break;
  case 'selectRoom':send('selectRoom',{id:j});break;
+ case 'setStart':learningCorner=true;send('setStart');break;
+ case 'forgetStart':send('forgetStart',{id:room().id});break;
  case 'clearProgress':ask('Forget completed tables for this pass? The learned room will stay saved.','Reset pass',()=>send('clearProgress',{id:room().id}));break;
  case 'resumeHarvested':send(a,{table:n});break;
  case 'confirmTable':send(a,{id:room().id,table:n});break;
@@ -240,6 +255,7 @@ function act(key){
   if(['period','passes','begin'].some(id=>!$(id).value))return warn('Fill in each custom value.');
   let minutes=+$('period').value,limit=+$('passes').value,delay=+$('begin').value;
   if(minutes<.1||minutes>1440||!Number.isInteger(limit)||limit<0||limit>9999||!Number.isInteger(delay)||delay< -1||delay>86400)return warn('Use 0.1–1440 minutes, 0–9999 runs and a whole number of seconds.');
+  if(farmMode!=='night')farmMode=limit===1?'once':'repeat';
   setOptions({minutes,limit,delay});break;
  }
  case 'smart':smartFrom=screen;smartDraft=structuredClone((screen==='editor'?draft:current()).smart||defaults());go('smart');break;
@@ -268,7 +284,8 @@ function act(key){
  case 'hide':send('hide');break;
  case 'back':back();break;
  case 'yes':confirmation.callback();break;
- case 'library':case 'settings':case 'limit':case 'move':go(a);break;
+ case 'settings':settingsFrom=screen;go('settings');break;
+ case 'library':case 'limit':case 'move':go(a);break;
  case 'half':case 'hour':change({minutes:a==='half'?30:60});break;
  case 'afk':save({...db,afk:!db.afk},()=>go('home'));break;
  case 'autoDeposit':change({autoDeposit:!current().autoDeposit});break;
@@ -293,7 +310,7 @@ function act(key){
  case 'saveSettings':{
   let selected=k=>document.querySelector('select[data-field="'+k+'"]').value;
   let ks=db.keys.map((_,i)=>+selected('key'+i).slice(1));
-  save({...db,keys:ks,jump:selected('jump')},()=>go('home'));break
+  save({...db,keys:ks,jump:selected('jump')},()=>go(settingsFrom));break
  }
  case 'edit':case 'manual':case 'new':
   editId=a==='edit'?db.active:-1;
@@ -337,6 +354,12 @@ document.addEventListener('mousedown',e=>{if(e.button===0&&!e.target.closest('bu
 document.addEventListener('keydown',e=>{if(e.key==='Escape')act(screen==='home'||screen==='mini'?'hide':'back')});
 document.addEventListener('change',e=>{
  let v=e.target.value;
+ if(e.target.id==='endTime')nightEnd=v;
+ if(e.target.dataset.field==='interval'){
+  if(v==='Custom…')go('schedule');
+  else setOptions({minutes:Number(v)});
+  return;
+ }
  if(e.target.dataset.field==='count'){
   remember();let count=+v;
   if(draft.parts.slice(count,countOf(draft)).some(p=>p.length)){e.target.value=countOf(draft);return warn('Move or remove the steps in those tables before reducing the count.')}
@@ -357,14 +380,20 @@ window.chrome.webview.addEventListener('message',({data:m})=>{
  }
  case 'refs':refs=Object.fromEntries(m.refs.map(r=>[r.key,r]));break;
  case 'calibration':photo=null;refs=Object.fromEntries(m.refs.map(r=>[r.key,r]));go('calibration',m.message);break;
- case 'init':refs=Object.fromEntries(m.refs.map(r=>[r.key,r]));db=m.library;keys=m.keys;jumps=m.jumps;profiles=m.rooms;selected=m.selected||profiles[0]?.id;go(room()&&(m.selected||!current())?'pilot':'home');break;
- case 'rooms':profiles=m.rooms;selected=m.selected;if(screen!=='mini')go(screen==='roomOptions'?'roomOptions':'pilot',m.message);else roomMessage=m.message;break;
+ case 'visualScene':displayUI.loadScene(m.jpeg);break;
+ case 'visualWarning':displayUI.warning(m.message);break;
+ case 'visualsSaved':displayUI.saved(m.prefs);break;
+ case 'init':displayUI.init(m);version=m.version;refs=Object.fromEntries(m.refs.map(r=>[r.key,r]));db=m.library;keys=m.keys;jumps=m.jumps;profiles=m.rooms;selected=m.selected||profiles[0]?.id;go(room()&&(m.selected||!current())?'pilot':'home');break;
+ case 'rooms':
+  if(selected!==m.selected){farmMode=null;nightEnd=null}
+  profiles=m.rooms;selected=m.selected;if(screen!=='mini')go(screen==='roomOptions'?'roomOptions':'pilot',m.message);else roomMessage=m.message;break;
  case 'learned':go('pilot',roomMessage);break;
  case 'error':afterSave=null;warn(m.message);break;
  case 'saved':{db=m.library;let f=afterSave;afterSave=null;f?.();break}
  case 'shortcut':if(screen==='home')act('run');else if(screen==='pilot'&&room())act('farm');break;
  case 'started':kind=m.kind;if(kind==='pilot')returnTo='pilot';runUntil=m.until||null;marker=m.section;status={phase:'arming',detail:'Focus ROB RUN',seconds:0,completed:0};go('mini');break;
  case 'status':{
+  if(m.status.phase==='running')learningCorner=false;
   const time=document.querySelector('.mini .clock');
   const layout=s=>JSON.stringify({...s,seconds:0,pilot:s.pilot?{...s.pilot,fill:s.pilot.fill>0}:null});
   const same=screen==='mini'&&time&&marker===m.section&&layout(status)===layout(m.status);
@@ -377,7 +406,7 @@ window.chrome.webview.addEventListener('message',({data:m})=>{
   else go('mini');
   break;
  }
- case 'stopped':if(screen==='mini')go(returnTo,m.message);else if(m.message)warn(m.message);break;
+ case 'stopped':learningCorner=false;if(runUntil){farmMode=null;nightEnd=null;runUntil=null}if(screen==='mini')go(returnTo,m.message);else if(m.message)warn(m.message);break;
  case 'take':{
   let hasAction=m.parts.some(p=>p.some(s=>s.key!=='Wait'));
   if(hasAction){
@@ -479,45 +508,78 @@ let profiles=[],selected='',teachStorage=true,walkOnly=true,newName='',roomMessa
 const room=()=>profiles.find(r=>r.id===selected)||profiles[0];
 const setOptions=patch=>send('roomSettings',{id:room().id,settings:{...room().settings,...patch}});
 const modeTabs=()=>'<div class="segments modeTabs">'+active(btn('home','Macros',''),screen==='home')+active(btn('pilot','Autopilot',''),screen==='pilot')+'</div>';
+let farmMode=null,nightEnd=null,learningCorner=false,settingsFrom='home';
+const chosenMode=()=>farmMode||(room().settings.limit===1?'once':'repeat');
+const delayText=seconds=>seconds===0?'Immediately':seconds<60?seconds+' sec':seconds%3600===0?seconds/3600+' hr':+(seconds/60).toFixed(2)+' min';
+function startFarm(){
+ const r=room(),mode=chosenMode();
+ const request={id:r.id,mode};
+ if(mode==='night'){
+  const end=new Date($('endTime').value).getTime(),left=end-Date.now();
+  if(!Number.isFinite(end)||left<60000||left>16*3600000)return warn('Choose a stop time between one minute and 16 hours from now.');
+  request.until=Math.floor(end/1000);
+ }
+ returnTo='pilot';learningCorner=false;
+ send(mode==='once'&&!r.settings.waitForAll?'singleTrip':'pilot',request);
+}
+function positionGuide(r){
+ const o=r.settings;
+ if(r.inStorage&&!o.deposit)return '<p class="info">Enable Auto deposit in Options to finish unloading your bag.</p>';
+ if(r.unloaded)return '<p class="info">Your bag is empty. Resume at the nightstand or the starting corner.</p>';
+ if(r.carrying&&o.deposit)return '<p class="info">Your harvest is saved. Face the nightstand or leave it open, then resume.</p>';
+ return '<div class="guide"><svg aria-hidden="true" width="38" height="38" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">'+
+  '<path d="M3 13 20 5 37 13V29L20 21 3 29Z" fill="#ffffff0d"/><path d="M20 5V21"/><path d="m20 24 6 12-6-3-6 3z" fill="currentColor"/></svg>'+
+  '<div><b>Stand in your usual corner</b><p>Face the wall and hold still.</p></div></div>';
+}
+function quickInterval(minutes){
+ const choices=[...new Set([15,30,60,minutes])].sort((a,b)=>a-b);
+ return '<div class="select"><select aria-label="Harvest interval" data-field="interval">'+
+  choices.map(m=>'<option value="'+m+'"'+(m===minutes?' selected':'')+'>'+delayText(m*60)+'</option>').join('')+
+  '<option>Custom…</option></select>'+icon('down',14)+'</div>';
+}
 function pilotPage(){
- const r=room(),top=chromeBar()+modeTabs();
- if(!r)return panel(top+'<h2 class="spaced">Walk your room once</h2><p class="info">No macro editor. Start in a corner and pause at each Grow Table. RobAFK learns the route even while plants are growing.</p>'+actions(main('teach','Map room '+icon('arrow')),'')+settingsFooter());
- const o=r.settings,done=r.collected.toString(2).split('1').length-1;
- const label=done||r.carrying||r.pendingTable?'Resume farming':'Start farming';
- const hint=r.inStorage&&!o.deposit?'Turn Auto deposit back on or confirm the transfer in Room options.':
-  r.unloaded?'Last stack verified. Resume from the open nightstand or a mapped position.':
-  r.carrying&&o.deposit?'Leave the nightstand open or face its Open prompt. You can also resume from a table.':
-  r.builtIn?'Use 1920 × 1080 with six tables and a Large Nightstand. Face a table with Harvest highlighted, then try One trip.':
-  o.recover?'Face Harvest or stand in your starting corner. Between tables, hold still facing the direction you walked.':
-  'Face Harvest at a mapped table or stand in your starting corner.';
- const loop=o.limit===1?'One pass':o.limit===0?'Repeat every '+o.minutes+' min':o.limit+' passes · '+o.minutes+' min';
+ const r=room(),top='<header>'+brand+'RobAFK<em></em>'+visualMenu()+btn('home','Macros','link')+closeButton()+'</header>';
+ if(!r)return panel(top+'<h2 class="spaced">Walk your room once</h2>'+actions(main('teach','Map room'),'')+settingsFooter());
+ const mode=chosenMode(),o=r.settings,done=r.collected.toString(2).split('1').length-1;
+ const resume=!!(done||r.carrying||r.pendingTable);
+ const label=resume?'Resume farming':mode==='night'?'Start overnight':'Start farming';
+ const delay=mode==='night'||(mode==='once'&&!o.waitForAll)?5:o.delay===-1?o.minutes*60:o.delay;
+ const schedule=mode==='once'?'':row('repeat','Harvest every',quickInterval(o.minutes));
+ const description=mode==='once'?(o.waitForAll?'Stops after all plants are harvested.':'Skips unripe plants and stops after one trip.'):
+  mode==='night'?'Jumps every 2 minutes while waiting.':
+  o.limit>1?'Stops after '+o.limit+' full harvests.':'Repeats until you press '+hot(3)+'.';
  return panel(top+'<div class="summary flex"><div>'+btn('rooms','<span>'+esc(r.name)+'</span>'+icon('down',17),'name','Choose room')+
- '<div class="sub">'+(r.builtIn?'Built-in · ':'')+done+' of '+r.tables+' tables finished'+(r.unloaded?' · Unloaded':r.inStorage?' · Deposit paused':r.carrying?' · Carrying bags':'')+'</div></div><em></em>'+btn('roomOptions','Room options')+'</div>'+
- tableStrip(r)+
- (r.pendingTable?harvestQuestion(r.pendingTable,false):'')+
- '<p class="info">'+hint+(r.needsHarvest?' The first ripe table teaches the harvest automatically.':'')+'</p>'+
- '<div class="surface spaced">'+row('clock','Schedule',btn('schedule',esc(loop)+' '+icon('down',14),'link'))+
- row('repeat','Overnight',btn('overnight','Set stop time '+icon('arrow',14),'link'))+
- (r.storage?row('next','Auto deposit',tog('roomOption:deposit',o.deposit,'Auto deposit')):'')+'</div>'+
- actions(btn('singleTrip','One trip','pill','Start in five seconds and return once, even if tables are growing'),main('farm',label+' '+icon('arrow')))+
- '<div class="foot">'+btn('settings','Settings','link')+'<em></em>'+hot(0)+' start / pause &nbsp; · &nbsp; '+hot(3)+' stop</div>');
+ '<div class="sub">'+(resume?done+' of '+r.tables+' harvested':r.storage?(o.deposit?'Auto deposit on':'Auto deposit off'):'Tables only')+'</div></div><em></em>'+btn('roomOptions','Options')+'</div>'+
+ (resume?tableStrip(r):'')+(r.pendingTable?harvestQuestion(r.pendingTable,false):positionGuide(r))+
+ '<div class="segments runMode" role="group" aria-label="How long to farm">'+
+ [['once','Once'],['repeat','Repeat'],['night','Overnight']].map(([key,name])=>active(btn('mode:'+key,name,''),mode===key)).join('')+'</div>'+
+ (mode==='night'?nightControls():'')+
+ '<div class="runRows">'+schedule+
+ (delay!==5?row('clock','Start after',btn('schedule',delayText(delay)+' '+icon('down',14),'link')):'')+'</div>'+
+ '<p class="runNote">'+description+'</p>'+
+ actions(main('farm',label+' <kbd>'+hot(0)+'</kbd>'),'')+
+ '<div class="foot">'+btn('settings','Settings','link')+'<em></em>'+(delay?'Starts in '+delayText(delay):'Starts immediately')+' &nbsp; · &nbsp; '+hot(3)+' stops</div>','pilotPage');
 }
 function roomOptions(){
  const r=room(),o=r.settings;
  return panel(chromeBar('Room options')+'<h2 class="spaced overflow">'+esc(r.name)+'</h2>'+
- '<div class="surface spaced">'+row('jump','Anti-AFK jump <small>Every 2 min</small>',tog('roomOption:afk',o.afk,'Anti-AFK jump'))+
+ '<div class="surface spaced">'+
+ (r.storage?row('store','Auto deposit',tog('roomOption:deposit',o.deposit,'Auto deposit')):'')+
+ row('repeat','Wait for all plants <small>Once</small>',tog('roomOption:waitForAll',o.waitForAll,'Wait for all plants'))+
+ row('jump','Anti-AFK jump <small>Every 2 min</small>',tog('roomOption:afk',o.afk,'Anti-AFK jump'))+
  row('repeat','Auto recovery <small>Find my position</small>',tog('roomOption:recover',o.recover,'Auto recovery'))+
- row('clock','Harvest interval',btn('schedule',o.minutes+' min '+icon('down',14),'link'))+'</div>'+
+ row('clock','Schedule',btn('schedule','Edit schedule '+icon('down',14),'link'))+
+ (r.localStart?row('flag','Corner on this PC',btn('forgetStart','Reset corner','link')):'')+'</div>'+
  (r.storage&&r.carrying?'<div class="surface spaced">'+
   (r.inStorage?row('repeat','Bag changed',btn('bagChanged','Rescan bag','link')):'')+
   row('check','Unloaded manually',btn('bagEmptied','Confirm','link'))+'</div>':'')+
- '<p class="info">If the harvest bar is missed, stand at a ripe table, choose Learn harvest, then press E after the countdown. Keep still for six seconds.</p>'+
+ '<p class="info">Only use Learn harvest if RobAFK misses the bar. Face a ripe table and press E after the countdown.</p>'+
  actions(btn('sample','Learn harvest'),main('teach','Map another room'))+
  '<div class="foot">'+btn('diagnostics','Failure images','link')+'<em></em>'+((r.collected||r.carrying)?btn('clearProgress','Reset pass','link'):'')+'</div>');
 }
 
 function roomList(){
- return panel(chromeBar('Choose room')+'<div class="surface library spaced">'+profiles.map(r=>btn('selectRoom:'+r.id,'<div class="overflow">'+esc(r.name)+'<small>'+(r.builtIn?'Built-in · 1080p · Nightstand':r.tables+' tables · '+(r.storage?'Storage':'Tables only'))+'</small></div><em></em>'+(r.id===selected?icon('check'):''),'route')).join('')+'</div>'+actions(main('teach','Learn another room'),''));
+ return panel(chromeBar('Choose room')+'<div class="surface library spaced">'+profiles.map(r=>btn('selectRoom:'+r.id,'<div class="overflow">'+esc(r.name)+'<small>'+(r.builtIn?'Built-in · Nightstand':r.tables+' tables · '+(r.storage?'Storage':'Tables only'))+'</small></div><em></em>'+(r.id===selected?icon('check'):''),'route')).join('')+'</div>'+actions(main('teach','Learn another room'),''));
 }
 function scheduleGroup(id,name,value,choices,title,fallback,min){
  const custom=!choices.some(([v])=>v===value);
@@ -530,25 +592,19 @@ function localTimeAfter(hours){
  const end=new Date(Date.now()+hours*3600000);
  return new Date(end.getTime()-end.getTimezoneOffset()*60000).toISOString().slice(0,16);
 }
-function overnightPage(){
- const r=room(),interval=r.settings.minutes;
- return panel(chromeBar('Overnight')+
-  '<h2 class="spaced overflow">'+esc(r.name)+'</h2>'+
-  '<label>Stop at · local time<input class="field" id="endTime" type="datetime-local" value="'+localTimeAfter(8)+'"></label>'+
-  '<div class="segments" role="group" aria-label="Set stop time">'+[2,4,8,12].map(n=>btn('hours:'+n,n+' hr','')).join('')+'</div>'+
-  '<div class="surface">'+row('clock','After each pass','<b>'+interval+' min</b>')+
-  row('jump','Anti-AFK jump','<b>Every 2 min</b>')+
-  row('next','Auto deposit','<b>'+(r.storage&&r.settings.deposit?'On':'Off')+'</b>')+'</div>'+
-  '<p class="info">Starts in 5 seconds with auto recovery. Keep ROB RUN focused. '+hot(3)+' stops early. Your saved schedule stays the same.</p>'+
-  actions(btn('back','Cancel'),main('startNight','Start overnight '+icon('arrow'))));
+function nightControls(){
+ if(nightEnd===null)nightEnd=localTimeAfter(8);
+ return '<div class="nightTime"><label>Stop at<input class="field" id="endTime" type="datetime-local" value="'+esc(nightEnd)+'"></label>'+
+ '<div class="quickTimes">'+[2,4,8,12].map(n=>btn('hours:'+n,n+' hr','')).join('')+'</div></div>';
 }
 function schedulePage(){
  const o=room().settings;
+ const limit=chosenMode()==='repeat'&&o.limit===1?0:chosenMode()==='once'?1:o.limit;
  return panel(chromeBar('Harvest schedule')+
-  scheduleGroup('passes','Runs',o.limit,[[1,'One pass'],[0,'Repeat']],'Number of passes',3,1)+
+  scheduleGroup('passes','Runs',limit,[[1,'Once'],[0,'Repeat']],'Number of harvests',3,1)+
   scheduleGroup('period','Interval',o.minutes,[[15,'15 min'],[30,'30 min'],[60,'1 hour']],'Minutes between starts',45,.1)+
   scheduleGroup('begin','Start after',o.delay,[[5,'5 seconds'],[-1,'One interval']],'Seconds before starting',10,0)+
-  '<p class="info">A pass ends when all tables are harvested and you’re back at the start. Growing tables are checked again after 2–8 minutes, or sooner for short intervals.</p>'+
+  '<p class="info">One harvest covers all tables. RobAFK checks growing tables again in 2–8 minutes.</p>'+
   actions(btn('back','Cancel'),main('setSchedule','Save schedule')));
 }
 function teachPage(){
@@ -566,4 +622,5 @@ function teachPage(){
  '<p class="info">Return to the same spot and view. When you see Start matched, press '+hot(2)+' to finish. '+hot(3)+' cancels.</p><p class="info">During learning, RobAFK observes game inputs and screen images. It stores route actions and cropped visual references locally.</p>'+
  actions(btn('back','Cancel'),main('learn','Begin in 3 seconds')));
 }
+/*VISUALS_JS*/
 send('hello');

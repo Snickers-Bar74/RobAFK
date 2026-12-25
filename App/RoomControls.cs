@@ -6,6 +6,7 @@ sealed partial class Popup
 {
     readonly Rooms rooms;
     LearnRoom? learner;
+    FrameScale? sampleScale;
     RoomMap? activeRoom;
     PilotSettings? activeSettings;
 
@@ -32,6 +33,7 @@ sealed partial class Popup
                 Start("sample",new(room.Name,"",false,[[],[]]),-1);
                 return;
             case "selectRoom":rooms.Select(id);break;
+            case "forgetStart":rooms.ForgetStart(id);break;
             case "roomSettings":rooms.Configure(id,msg.GetProperty("settings").Deserialize<PilotSettings>(Json)!);break;
             case "clearProgress":rooms.Mark(id,0,false);break;
             case "confirmTable":rooms.ConfirmTable(id,msg.GetProperty("table").GetInt32());break;
@@ -42,6 +44,17 @@ sealed partial class Popup
                     throw new InvalidOperationException("Enable Auto deposit or confirm the transfer in Room options.");
                 activeRoom=rooms.Map(id);
                 activeSettings=room.Settings;
+                if(msg.TryGetProperty("mode",out var mode))
+                {
+                    // A quick selection only affects this session. Keep any
+                    // custom repeat count and startup delay in the saved room.
+                    activeSettings=mode.GetString() switch
+                    {
+                        "once"=>activeSettings with{Limit=1},
+                        "repeat" when activeSettings.Limit==1=>activeSettings with{Limit=0},
+                        _=>activeSettings
+                    };
+                }
                 var end=EndAt;
                 bool timed=action=="pilot"&&msg.TryGetProperty("until",out _);
                 if(timed)

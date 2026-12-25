@@ -1,0 +1,60 @@
+/* The rest of the popup is monochrome. Keep colour in the sample and sights. */
+html:has(.visuals), body:has(.visuals){filter:none}
+header .visualLink{padding:6px 8px;border-radius:8px;color:#ddd}
+.visualOn:before{content:'';width:6px;height:6px;background:#fff;border-radius:50%;box-shadow:0 0 5px #fff6}
+.visuals{--muted:#bbb;--hair:#ffffff1d}
+.visuals button:not(.switch){transition:background-color .14s,border-color .14s}
+.visuals button:focus-visible{outline-offset:-2px}
+.vScene{position:relative;border-radius:13px;overflow:hidden;box-shadow:0 0 0 1px var(--hair);margin:13px 1px 0}
+.vScene canvas{width:100%;height:116px;display:block}
+@media(max-width:380px){.vScene canvas{height:100px}}
+.vCompare{position:absolute;right:7px;bottom:7px;background:#101012c9;padding:4px 10px;border:1px solid #ffffff40;font-size:11px;line-height:15px;backdrop-filter:blur(10px)}
+.vCompare:hover{background:#111}
+.vScroll{scrollbar-width:thin;scrollbar-color:#666 transparent}
+.vPresets{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:16px 1px 0}
+.vLook{position:relative;display:block;font-size:12px;line-height:23px;padding:3px 3px 1px;background:#ffffff08;border:1px solid var(--hair);border-radius:11px;color:#ccc}
+.vLook canvas{display:block;width:100%;height:42px;border-radius:7px}
+.vLook[aria-pressed=true],.vTile[aria-pressed=true]{box-shadow:0 0 0 1px white;border-color:#fff;color:white;background:#ffffff18}
+.vLook[aria-pressed=true]:after{position:absolute;content:"";width:6px;height:6px;right:8px;top:8px;border-radius:100%;background:#fff;box-shadow:0 1px 5px #0009}
+.vRow,.vChoices,.vShape,.vPalette{display:flex;gap:10px;align-items:center}
+.vRow{min-height:42px;margin:6px 1px 0;font-size:13px}
+.vRow b{flex:0 1 auto;min-width:0;font-size:16px;font-weight:600;letter-spacing:-.25px;max-width:52%}
+.vRow small{font-size:12px}
+.vRow .switch{flex:none}
+.vRow .field{margin-top:4px}
+.vRow .field,.vPalette .field{margin:0}
+.vRow .link,.vChoices .link{padding:5px 0}
+.vChoices{margin:3px 0 10px;border-top:1px solid var(--hair);padding:10px 0 0}
+.vChoices button:not(.link){font-size:12px;border-radius:8px;color:#bbb;padding:6px 10px}
+.vChoices button[aria-pressed=true]{background:#ffffff1c;color:white}
+.vGrid,.vShape{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;padding:2px}
+.vGrid{max-height:193px;overflow:auto;scrollbar-width:thin;scrollbar-color:#777 transparent}
+.vTile{height:42px;border-radius:10px;background:linear-gradient(155deg,#ffffff10,#ffffff07);border:1px solid #ffffff19}
+.vTile canvas{display:block;height:30px;width:30px}
+.vShape{grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin:10px 0 12px}
+.vShape .vTile{height:34px;border-radius:8px}
+.vShape canvas{width:22px;height:22px}
+.vChip{height:26px;width:26px;border:1px solid transparent;flex:1}
+.vChip i{display:block;border-radius:50%;width:18px;height:18px}
+.vChip[aria-pressed=true]{border-color:white}
+.vPalette{gap:4px;padding-bottom:10px}
+.vPalette .field{width:84px;font-size:12px;padding:6px 7px;margin-left:7px;letter-spacing:.15px;text-align:center;border-radius:9px}
+.vPalette .field[aria-invalid=true]{border-color:#FF815F}
+.vRanges{padding:5px 0;border-top:1px solid var(--hair);border-bottom:1px solid var(--hair)}
+.vRanges label{display:grid;grid-template-columns:76px 1fr 31px;align-items:center;gap:9px;margin:0;color:#ddd;min-height:33px}
+.vRanges input{margin:0;width:100%;min-width:0;height:24px;accent-color:#fff;cursor:pointer}
+.vRanges output{text-align:right;color:#fff;font-variant-numeric:tabular-nums}
+.vNote{line-height:1.45;font-size:12px;color:#bdbdbd;margin:10px 1px 0}
+.vRow+.vNote{margin-top:0}
+.vScroll>.vRanges:first-child{margin:16px 1px 0;padding:6px 0}
+.vScroll>.vRanges:first-child label{min-height:34px}
+.vEmpty{min-height:96px;display:grid;place-items:center;text-align:center;padding:15px}
+.visuals .actions{margin-top:14px}
+@media(max-width:370px){
+ .vShape{grid-template-columns:repeat(5,1fr)}
+ .vPalette{gap:2px}.vChip i{width:15px;height:15px}
+ .vPalette .field{width:73px;margin-left:3px}
+ .vPresets{gap:5px}.vRow small,.vLook{font-size:11px}
+ .vRanges label{grid-template-columns:68px 1fr 26px;font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){.visuals button{transition:none}}

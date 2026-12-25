@@ -7,13 +7,13 @@ internal static class RoomReplay
     [System.Runtime.InteropServices.DllImport("winmm.dll")]static extern uint timeEndPeriod(uint ms);
     // Build synthetic observations from the learned patches. Position advances
     // from the first emitted movement of each section, never from pilot state.
-    static void Paste(Mat image,Reference reference)
+    internal static void Paste(Mat image,Reference reference)
     {
         using var patch=Cv2.ImDecode(Convert.FromBase64String(reference.Png),ImreadModes.Grayscale);
         using var target=new Mat(image,new Rect(reference.X,reference.Y,reference.W,reference.H));
         patch.CopyTo(target);
     }
-    public static void BuiltIn(string folder,Action<bool,string> check)
+    public static void BuiltIn(string folder,Action<bool,string> check,bool scaled=false)
     {
         var rooms=new Rooms(folder);
         var entry=rooms.All().Single();
@@ -43,10 +43,18 @@ internal static class RoomReplay
         var eyes=new LiveVision(store,()=>inventory.Clone(),map);
         check(eyes.Has("growMenu")&&eyes.Has("harvestReward")&&eyes.Layout().Mask==2047&&store.Load("harvest")==null,
             "standalone recognition with an empty local calibration folder");
-        Run(map,store,inventory,check,true);
-        Run(map,store,inventory,check,false);
+        if(scaled)
+        {
+            Run(map,store,inventory,check,false,new(1280,720,1280,720));
+            Run(map,store,inventory,check,false,new(3440,1440,2560,1440,true));
+        }
+        else
+        {
+            Run(map,store,inventory,check,true);
+            Run(map,store,inventory,check,false);
+        }
     }
-    public static void Run(RoomMap map,Vision store,Mat inventory,Action<bool,string> check,bool growing)
+    public static void Run(RoomMap map,Vision store,Mat inventory,Action<bool,string> check,bool growing,DisplayTests.Screen? screen=null)
     {
         var temp=Directory.CreateTempSubdirectory("RobAFK-room-replay-").FullName;
         var rooms=new Rooms(temp);
@@ -82,6 +90,15 @@ internal static class RoomReplay
         var sync=new object();
         int target=-1;
         Mat Perceive()
+        {
+            if(screen==null)return PerceiveOriginal();
+            lock(sync)
+            {
+                using var original=PerceiveOriginal();
+                return screen.Render(original,open);
+            }
+        }
+        Mat PerceiveOriginal()
         {
             lock(sync)
             {
@@ -128,7 +145,8 @@ internal static class RoomReplay
                 if(e.Key=="Cursor")return;
                 if(e.Key=="VerifyCursor")
                 {
-                    target=Enumerable.Range(0,54).Single(i=>BagLayout.Cell(grid,i).Contains(e.X,e.Y));
+                    target=Enumerable.Range(0,54).Single(i=>screen?.Inside(BagLayout.Cell(grid,i),e.X,e.Y)
+                        ??BagLayout.Cell(grid,i).Contains(e.X,e.Y));
                     if(target>=11)throw new Exception("Non-harvest slot targeted");
                     return;
                 }

@@ -55,6 +55,12 @@ internal static class SmartTests
             RouteLocator.Choose(spot,sceneFit with{Votes=3},.40).Spot==null&&
             RouteLocator.Choose(spot with{Allowed=false},sceneFit,.40).Spot==null,
             "rejoin only a distinct navigable view supported by multiple patches");
+        var home=spot with{Leg=-1};
+        var resting=home with{Point=home.Point with{At=8700}};
+        check(RouteLocator.Rank([(home,sceneFit),(resting,sceneFit)]).Spot?.Home==true&&
+            RouteLocator.Rank([(home,sceneFit),(resting,sceneFit),(spot,sceneFit)]).Ambiguous&&
+            !RouteLocator.Choose(spot with{Allowed=false},sceneFit,0).Ambiguous,
+            "stationary corner frames count once and genuinely competing route positions still pause");
         var both=BagLayout.Read(gridRef,[new Point(1150,223),new Point(1530,830)]);
         var first=BagLayout.Read(gridRef,[new Point(1150,223)],1UL<<53);
         var last=BagLayout.Read(gridRef,[new Point(1530,830)]);

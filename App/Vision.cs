@@ -76,7 +76,7 @@ internal sealed class Vision(string folder)
     public static Match Find(Mat gray,Reference item)
     {
         if(gray.Width!=item.Width || gray.Height!=item.Height)
-            throw new InvalidOperationException("Game resolution changed. Restore the calibrated size or recalibrate.");
+            throw new InvalidOperationException("These references use different sizes. Recalibrate the affected views at the same size.");
         int m=item.Margin,x=Math.Max(0,item.X-m),y=Math.Max(0,item.Y-m);
         using var search=new Mat(gray,new Rect(x,y,Math.Min(gray.Width,item.X+item.W+m)-x,Math.Min(gray.Height,item.Y+item.H+m)-y));
         using var template=Cv2.ImDecode(Convert.FromBase64String(item.Png),ImreadModes.Grayscale);
@@ -206,6 +206,8 @@ internal sealed class LiveVision : IRecognition
     internal Reference? ProgressHint{get;}
     readonly Dictionary<string,Reference> refs=[];
     readonly Func<Mat> capture;
+    readonly FrameScale scale;
+    internal Stroke Project(Stroke input)=>scale.Project(input);
     readonly string failures;
     public LiveVision(Vision store,Func<Mat> capture,RoomMap? room=null)
     {
@@ -240,12 +242,14 @@ internal sealed class LiveVision : IRecognition
             refs.TryGetValue("bag",out var bag)&&store.SavedBagTitle(inventory,grid,bag) is {} title)
             refs["bagTitle"]=title;
         this.capture=capture;
+        scale=new(refs);
         failures=Path.Combine(store.Root,"Failures");
     }
     LiveVision(LiveVision source)
     {
         capture=source.capture;failures=source.failures;ProgressHint=source.ProgressHint;
         foreach(var item in source.refs)refs.Add(item.Key,item.Value);
+        scale=source.scale.Snapshot();
     }
     public LiveVision Snapshot()=>new(this);
     public bool Has(string key)=>refs.ContainsKey(key);
@@ -271,7 +275,7 @@ internal sealed class LiveVision : IRecognition
     }
     public Mat Frame()
     {
-        var frame=capture();
+        var frame=scale.Normalize(capture());
         if(!BlockingNotice(frame))return frame;
         frame.Dispose();
         throw new InvalidOperationException("ROB RUN is showing a service notice. Rejoin the game before resuming.");

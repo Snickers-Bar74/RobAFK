@@ -45,13 +45,13 @@ internal sealed class Runner
             observer=vision;
             void Forward(Stroke e){
                 if(!focus())throw new InvalidOperationException("Focus changed. Recheck position before starting.");
-                Emit(e);
+                Emit(vision is LiveVision live?live.Project(e):e);
             }
             smart=depositOnly
                 ?new DepositMacro(route,vision??throw new InvalidOperationException("Missing deposit references."),Forward,section)
                 :room==null
                 ?new SmartRun(route,vision??throw new InvalidOperationException("Calibrate visual recognition first."),Forward,section)
-                :new Autopilot(room,settings!,rooms!,(LiveVision)vision!,Forward);
+                :new Autopilot(room,settings!,rooms!,(LiveVision)vision!,Forward,fromCorner:true);
         }
         last=now;
         due=now+(once?5000:route.Delay<0?Interval:route.Delay*1000L);
@@ -82,10 +82,11 @@ internal sealed class Runner
         playing=false;
         Release();
     }
-    public void Resume(long now,int harvested=0)
+    public void Resume(long now,int harvested=0,bool setStart=false)
     {
         if(!paused||finished)return;
         if(held.Count!=0){Stop("Check held keys before restarting.");return;}
+        if(setStart&&smart is Autopilot room)room.RequestStart();
         if(harvested!=0&&smart is Autopilot pilot)pilot.ConfirmTable(harvested);
         if(waitingForIdle)delayLeft=Math.Max(5000,due-now);
         paused=focusPause=waitingForIdle=false;focusRestoredAt=0;reason="";

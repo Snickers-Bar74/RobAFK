@@ -4,7 +4,7 @@ RobAFK is a Windows x64 popup for ROB RUN. It includes a six-table farming macro
 
 ## Download and start
 
-1. Sign in to GitHub, open [Windows builds](https://github.com/Snickers-Bar74/AFKROB/actions/workflows/windows.yml) and select a successful run. Under **Artifacts**, download **RobAFK-Windows-x64**. You can also [build locally](#local-files-and-development).
+1. Sign in to GitHub, open [Windows builds](https://github.com/Snickers-Bar74/RobAFK/actions/workflows/windows.yml) and select a successful run. Under **Artifacts**, download **RobAFK-Windows-x64**. You can also [build locally](#local-files-and-development).
 2. Extract the ZIP and open **RobAFK.exe**. The route is embedded. Opening the app leaves playback stopped. The popup requires Microsoft Edge WebView2 Runtime.
 3. In ROB RUN, use a **1920 × 1080** game area with the standard HUD, six Grow Tables and a Large Nightstand in the matching layout. Stand at a table with **Harvest** highlighted. Close chat and menus.
 4. In **Autopilot**, choose **Six tables → One trip**. Watch the first pass. After five seconds this sends real game inputs and can transfer harvest bags. **F8** stops playback.

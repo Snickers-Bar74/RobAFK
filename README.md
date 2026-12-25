@@ -1,0 +1,173 @@
+# RobAFK
+
+RobAFK is a Windows x64 popup for ROB RUN. It includes a six-table farming macro with visual harvest checks, automatic deposits, a return walk and an optional overnight timer.
+
+## Download and start
+
+1. Sign in to GitHub, open [Windows builds](https://github.com/Snickers-Bar74/AFKROB/actions/workflows/windows.yml) and select a successful run. Under **Artifacts**, download **RobAFK-Windows-x64**. You can also [build locally](#local-files-and-development).
+2. Extract the ZIP and open **RobAFK.exe**. The route is embedded. Opening the app leaves playback stopped. The popup requires Microsoft Edge WebView2 Runtime.
+3. In ROB RUN, use a **1920 × 1080** game area with the standard HUD, six Grow Tables and a Large Nightstand in the matching layout. Stand at a table with **Harvest** highlighted. Close chat and menus.
+4. In **Autopilot**, choose **Six tables → One trip**. Watch the first pass. After five seconds this sends real game inputs and can transfer harvest bags. **F8** stops playback.
+
+![The built-in Six tables macro in Autopilot](docs/autopilot.png)
+
+New profiles open directly on **Six tables**. Existing profiles keep their selected room. Click the room name to switch, or open **Macros → Saved routes** and select the built-in macro. Both entries use the same Autopilot route. No recording or calibration is needed for a matching setup.
+
+Different furniture placement, camera sensitivity, screen size or HUD scale can prevent a match. If the built-in route pauses repeatedly, use **Room options → Map another room → Walk only**. You can do this while plants are growing. Your own rooms, checkpoints, settings and recordings stay local.
+
+Opening the executable again brings back the existing popup. The × hides it. Right-click the tray icon to exit. Drag the top bar to move it.
+
+## Start with a saved room
+
+In **Autopilot**, choose your saved room, face a mapped table with Harvest visible or stand at the learned starting corner, then choose **Start farming**. You do not need to record a macro or perform a separate harvest demonstration first. Check **Schedule** to choose one pass or repeating runs. **F8** stops everything.
+
+Autopilot looks for three consistent views before it sets off. If the room lacks a progress reference, it observes the first ripe harvest automatically. Leave the game focused and the mouse still. If the progress indicator is unclear, the app pauses. Use **Room options → Learn harvest** as a fallback. This is visual recognition, so changes in viewpoint or lighting can still affect results. Watch the first pass.
+
+The active table can show an estimated percentage when the white line beneath **HARVEST** is readable. When the line cannot be resolved, RobAFK can instead follow a sustained progress label. A checkmark requires the indicator to clear and the normal game view to return. If the bar becomes unreadable, a saved Harvest Bag notification can confirm the harvest when it newly appears after the five-second interaction and the prompt turns grey. Otherwise the table stays pending. The popup offers a way to confirm it if you saw the harvest finish.
+
+RobAFK can isolate the label from larger saved calibration images without changing those images. It can also keep both the dim and available appearances of a mapped prompt. A new room-specific progress reference is saved only after a verified harvest or a learning pass.
+
+When the saved calibration includes the Grow Table heading, RobAFK verifies both the heading and the outline around Harvest before pressing E. If Open or Modification is highlighted, select Harvest and resume. Where foreground plants and the wall have shifted by different amounts, four matching landmarks can identify the table while the Harvest row is selected. Similar matches at multiple tables still pause the run.
+
+**Starting between tables** is also possible with **Room options → Auto recovery** enabled. Hold still on your original walk, facing the same direction. RobAFK compares the scene against intermediate views from the saved room. It only rejoins a distinctive stretch of the walk after repeated matches and a final check before moving. Some places, including sharp turns, jumps and repeated scenery, are unsuitable. If it pauses, face Harvest at a mapped table or return to the starting corner. The return walk still checks for unfinished tables and outstanding deposits.
+
+During Autopilot the popup tries to keep the prompts and Bag grid visible. If it overlaps a required area, it can move to another corner until you stop. Dragging it during the run overrides placement. If the game is too small for a clear spot, **F9** hides the popup without stopping the run.
+
+The live strip shows each table in walking order. A white check means harvested, a clock means still growing and an outline marks the current table. The strip stays on screen while paused.
+
+**Schedule** includes 15 minutes, 30 minutes, one hour and custom intervals. **One pass** stops after all tables are confirmed and the return is complete. **Repeat** keeps going until stopped. **Custom** under Runs sets a pass count.
+
+Choose **One trip** for a supervised run. After a five-second countdown, it follows the saved room, harvests available tables, deposits when enabled, and stops on return even when tables are still growing. It sends real game inputs. It skips anti-AFK and schedules no recheck. The current trip summary is local at `%LOCALAPPDATA%\RobAFK\last-trip.log`. The default stop key is **F8**.
+
+For a timed session, choose **Autopilot → Overnight → Set stop time**. Check the local date and time or choose 2, 4, 8 or 12 hours, then click **Start overnight**. The first pass begins after five seconds. RobAFK waits the room's full interval after each completed pass, enables auto recovery and two-minute idle jumps, and uses the room's Auto deposit setting. Saved schedule settings stay unchanged. The stop time can be up to 16 hours ahead. **F8** ends the session early. Stopping mid-pass leaves the checkpoint for your next run.
+
+RobAFK asks Windows to keep the display and system awake during an overnight run. Pause, stop and exit release that request. Keep the game focused. The session log is at `%LOCALAPPDATA%\RobAFK\overnight.log`. The optional command line `--until=<Unix time in seconds>` starts the selected room with storage enabled when mapped. Add `--next=<Unix time in seconds>` to defer the first pass. If that time falls at or beyond the cutoff, only the idle jumps run.
+
+When a server banner covers the bag, RobAFK waits for the message to clear and checks the slots again. A service outage or a persistent mismatch still pauses the session. If a room has a saved side approach to its starting corner, Auto recovery checks the compass after turning and requires the original starting view before clearing the pass.
+
+If ROB RUN loses focus during an overnight countdown, RobAFK releases its keys and waits. Once ROB RUN is focused and Windows has had five minutes without input, the countdown resumes on its original schedule. If the scheduled time passed, there is a five-second delay. Manual pauses and interruptions during movement or transfers require a separate resume.
+
+### After an interruption
+
+- **Harvesting** — If you saw the five-second bar finish, choose **Yes, resume** while paused or **Mark harvested** on the room screen. Ordinary Resume leaves that table eligible for another check. Only confirm a harvest you know finished.
+- **Depositing** — Leave the nightstand inventory open or face its **Open** prompt. On resume, Autopilot verifies the storage and player Bag titles. It compares the matching harvest slots with the saved layout before continuing. If the selected stack is already gone, it advances past that click. If the original layout remains stable, resuming permits another attempt. The last empty layout is saved before closing the menu.
+- **Manual changes** — If you moved items during a pause, stop and use **Room options → Rescan bag** to discard the old slot positions. If you already moved every harvest bag, choose **Unloaded manually → Confirm**. Both keep completed tables. **Reset pass** clears all unfinished progress.
+
+Slot tracking uses a six-column, nine-row player Bag and visual icon matches. It checks the player's slots and cannot prove the destination received the items. An unexpected change pauses the run. Full storage or a different game layout may require your attention.
+
+## Auto deposit
+
+On the standard Bag grid, a confirmed transfer requires the selected harvest icon to disappear and the slot to look empty. When an existing inventory calibration includes the Bag heading, ordinary macros can use the same two-heading and slot checks. If a tooltip, popup or other item covers the selected slot, the controller pauses instead of counting the transfer.
+
+In **Macros**, choose a recording that includes a Deposit section. Turn on **Auto deposit** to keep the recorded table inputs while making the deposit visual. Smart farming already includes this behavior. In Autopilot, use the room’s own Auto deposit switch.
+
+RobAFK uses the recorded approach until it sees the nightstand prompt. It releases movement, looks for the calibrated name and Open action on consecutive frames, then presses E. If the approach misses, it looks for the top of the nightstand at several distances and makes short camera or movement adjustments. Search is local, bounded and depends on the cabinet or prompt being near the learned view. It cannot find a container across the map. If matching fails it pauses.
+
+**Deposit now** starts a real transfer after five seconds from your current position near the closed container. It skips the table route and return walk. Keep the mouse still and keep the popup clear of the Bag column. With Auto deposit enabled and Smart farming off, no matching harvest bags means the app closes the inventory without transferring anything. When Smart farming or Autopilot expects a harvest it pauses instead. When a stack is present, RobAFK checks the slot, Ctrl-clicks, moves the pointer off the slot and looks for a stable drop in the stack count. If the count stays unchanged it pauses. Check that the container has free space and Ctrl-click still moves items.
+
+If the storage location or layout changes, update **Settings → Calibration → Container prompt** from a normal view of the closed cabinet. Include its name and the Open text in the selection. The app also takes a crop from the scene above the crosshair for steering. Confirm the Open nightstand, Your Bag grid and Harvest bag icon references. New Autopilot room profiles capture their own approach. Existing macro recordings keep their original deposit actions for use when both visual options are disabled.
+
+## Autopilot
+
+Select **Room options → Map another room** for a new layout. Existing recordings remain under **Macros**. Mapping observes the game for up to five minutes. A saved room only sends farming inputs after you explicitly start a run.
+
+### Walk only · plants can still be growing
+
+1. Start in a distinctive corner, wait for the countdown and keep the game visible.
+2. Pause at each Grow Table with the Harvest option visible, even when grey. Check that the counter increases. Press **F6** to mark the first table if no reference is available, or to mark a missed table.
+3. With **Include storage** on, pause at the closed nightstand's Open prompt. If there is a matching saved storage view, the app can reuse it. Otherwise follow the popup to open storage with **E**, wait one second and close with **Tab**. No deposit is needed while mapping.
+4. Return to the original view and stand still for about two seconds to save. **F7** also finishes at the start. **F8** cancels.
+
+### Harvest as you go · when all tables are ready
+
+1. Use your usual game resolution, HUD and mouse sensitivity. The initial layout is based on the 1920 × 1080 Grow Room, Bag and Large Nightstand interface. Start with ripe tables and enough bag space. Keep the game visible and close chat and menus.
+2. Choose a distinctive starting view with fixed objects on both sides. Name the room and select whether to include storage. Start learning and let the three-second countdown finish before moving.
+3. Visit one to six tables in order. Stand still briefly at each bright **Harvest** prompt, press **E**, and let the five-second bar finish without turning the camera. Avoid unrelated interactions. No per-table markers are needed.
+4. If including storage, face the nightstand and open it with **E**. Wait one second, transfer only harvest bags, wait another second and close with **Tab**. The learner uses the existing bag icon or looks for at least two identical stacks transferred into storage.
+5. Walk back to the exact starting view. Wait for **Start matched** and press **F7**. If the angle is off, adjust while still learning. **F8** cancels. A failed learning pass leaves your previous rooms and macros in place.
+6. Wait until the plants are ready again. Select **Start farming** from the learned position. New profiles default to a single completed pass, a five-second delay and a 30-minute interval. Select **Harvest interval** to change them. **F5** starts, pauses or resumes the selected mode. **F8** stops and **F9** toggles the popup.
+
+### How it recovers
+
+The learned approach provides movement and camera input between visual checkpoints. Autopilot compares groups of scenery features, corrects moderate camera offsets, checks prompts, and watches for harvest progress to finish. Walking runs on its own clock while a separate worker checks the game view. Late observations are discarded. With recovery enabled, RobAFK can back up when blocked, probe nearby positions and retry interrupted interactions. If a different mapped table is clearly visible for three consecutive checks, Autopilot can update its position twice per trip. Identical scenery, large changes in angle or lighting, and unexpected menus can still defeat recognition. Ambiguous or repeatedly missed checkpoints pause the run.
+
+Completed tables are recorded locally. After an interruption, face a mapped table or reset to the learned starting view and resume. The route passes completed tables without harvesting them again. When a prompt stays grey, the first recheck is due in two minutes. Consecutive trips without a harvest increase the wait to four and then eight minutes, capped at the chosen interval. Collecting a table resets the wait. Anti-AFK keeps its own timer during these rechecks. **Room options → Reset pass** clears unfinished progress if you harvest the remaining tables manually. With Auto deposit on, the app checks Bag capacity between tables using Tab. When fewer than six slots look empty it follows the rest of the learned path to storage, deposits, returns home and revisits unfinished tables. Only visually matching stacks in the Bag grid are targeted. Check the first pass under supervision. A transfer that cannot be confirmed or a full container pauses the run and requests a Windows notification.
+
+Profiles, cropped visual references and partial progress are stored in `%LOCALAPPDATA%\RobAFK\Rooms`. Failure screenshots may include chat or overlays and stay under `%LOCALAPPDATA%\RobAFK\Vision\Failures`. Relocated furniture, a different HUD or a changed game layout may require a new walkthrough. Autopilot does not claim to know exact world coordinates.
+
+## Record a macro
+
+1. Open ROB RUN. Stand where every run should start, looking at the first table. Borderless windowed mode makes it easier to see the popup.
+2. Choose **Record new**, name the route, enter a starting landmark and select 1–6 tables. Enable mouse movement if the route needs camera turns. With it off, clicks still happen at the current pointer location.
+3. Choose **Start recording**. Focus the game if requested. The three-second countdown begins when the game has focus. Keep chat closed. Recording captures supported gameplay keys and mouse input while the game is in front.
+4. Finish a whole table, then press **F6** before walking to the next one. If you enabled **Deposit before return**, press F6 after the last table, walk to the container, open it with E, deposit, close it and press F6 again. Walk back to the starting spot, restore the camera angle and press **F7** to review.
+5. Select a table number or **Return**. Click any step to change its key, duration, position or overlap. **Re-record** replaces just the selected section. **Save route** stores the changes. The room name opens saved routes. In the editor, **Route details** lets you rename a route or change its recording options.
+6. Use **Test once** from the editor while lined up at the start. Check that it collects the plants and returns to the same spot. Test several passes before leaving it running.
+
+## Smart farming
+
+Choose a route from the title. For a single long recording, open **Edit → Auto-split**. Review the numbered sections, Deposit and Return. **Save route** makes a separate copy. Auto-split groups E presses separated by at least 2.2 seconds and recognizes an E/G/Tab deposit. It checks that the resulting raw event sequence is unchanged. If the suggested boundaries are wrong, use **Move to…** on individual steps or **Re-record** the affected section.
+
+1. Open **Settings → Calibration**. Use **Capture both harvest views** to get the two harvest samples in one pass. Press **F6** when the ready prompt is visible, harvest manually, then press **F7** midway through the bar. The popup returns for you to select and save each reference. Drag a tight rectangle around the requested feature and check the enlarged preview. For individual samples, select **Set** or **Replace**, switch to the game and press F7. **Test** checks one reference without sending input. F8 cancels capture. Only the selected crop or grid coordinates are saved by the wizard.
+2. Under **Smart farming**, turn it on and choose how many corrections to try. Movement is in milliseconds. Camera correction is relative mouse counts. Zero disables that correction. Missed probes are reversed before trying another direction. Corrections cannot guarantee the position when walls or other players interfere.
+3. **Edit → Test section** begins from the location where that section's walk begins. It performs real actions. A full test verifies the starting view and the return view. Select a one-run limit for the first scheduled check. Keep the game visible, with chat and unrelated menus closed.
+4. **F8** stops everything. A failed checkpoint pauses the route. Review the failure text and the image under **Settings → Failure images**, if enabled. Resume restarts the route from the beginning. Reset your position first. If earlier tables are still growing, wait until they're ready.
+
+### What the checks mean
+
+| Reference | What to capture |
+| --- | --- |
+| Start landmark | Fixed details at the start, such as the framed plan on the left. Keep the camera consistent. |
+| Gameplay HUD | A stable label, such as SHIPMENTS. |
+| Ready to harvest | The bright Harvest text on the selected Grow Table. A dim label should fail the check. |
+| Harvest in progress | A stable title visible throughout the bar, excluding the moving fill. |
+| Container prompt | The name and Open prompt on the correct container. |
+| Open nightstand | The unique title in the open storage window. |
+| Harvest bag icon | A tight crop of a single bag, excluding the quantity. |
+| Your Bag grid | Only your visible inventory slots. Exclude the container, equipment and pouch. |
+
+The last four references are needed only for routes with a Deposit section. Keep the game at the calibrated resolution and HUD scale. Recalibrate after moving furniture, changing resolution or changing the UI. The app reads the visible game area, so keep overlays and other windows away from the selected regions. References are shared between routes on this PC.
+
+Smart farming uses recorded approaches, then replaces the first E and the rest of each table section with a visual interaction. It expects one harvest per table. It checks for a bright prompt, confirms the progress indicator and waits for it to disappear after about five seconds. A greyed-out prompt, early interruption, failure to find a target or a mismatched return pauses the run. The counter is based on the progress indicator, not a server confirmation. A matching prompt alone cannot identify which identical table is in front of you.
+
+In Deposit it uses the approach up to E, then looks for the calibrated open nightstand. It Ctrl-clicks matching icons **only inside the selected Bag grid**. It checks that the visible count drops before continuing, then closes with Tab. Recorded G sweeps and inventory clicks are ignored in this mode. If a transfer cannot be confirmed, it pauses. Keep the mouse still. Matching is visual, so closely similar items may be confused. Test under supervision before relying on it.
+
+## Run a schedule
+
+**Start after** controls the first run. Use **5 seconds** to get started now, **One interval** to wait a complete growth cycle or **Custom** for a separate first delay. **Repeat every** measures time between scheduled starts. A 3m 24s route on a 30-minute schedule leaves 26m 36s between finishing and the next start. Missed starts are skipped. Select **No run limit** to choose how many runs to allow. Zero means unlimited.
+
+Enable **Anti-AFK jump** for one jump every two minutes while waiting. It is suspended during harvesting, recording and tests. Select **Jump only** in Settings to run just this timer. The default jump key is Space.
+
+| Default | Action |
+| --- | --- |
+| F5 | Start the selected route from the home screen, pause or resume |
+| F6 | Mark the next section while recording |
+| F7 | Finish recording and review |
+| F8 | Stop all running actions, or end recording for review |
+| F9 | Show or hide the popup |
+
+Change keys under **Settings**. Choose distinct F1–F11 keys. If a shortcut is already in use, choose a different one. The app needs the emergency shortcut available before starting.
+
+## Focus and timing
+
+RobAFK targets the Windows process named `ROB RUN`. Switching to another application interrupts recording or pauses the schedule. If playback is interrupted, line up at the starting position before resuming. The route restarts from the beginning after a countdown. Stop with F8 before opening chat, menus or switching activities inside the game.
+
+With Smart farming off, playback follows the recorded inputs without checking game state. Both modes depend on camera sensitivity, frame rate and game response.
+
+## Local files and development
+
+Routes and preferences are saved in `%LOCALAPPDATA%\RobAFK\routes.json`. The previous save is retained as `routes.json.bak`. To restore it, exit RobAFK from the tray, keep a copy of the current file and copy the backup to `routes.json`.
+
+Calibration templates are stored in `%LOCALAPPDATA%\RobAFK\Vision`. Optional failure images include the visible game area and may contain chat or overlays. They stay in the local Failures folder until you remove them.
+
+Build on Windows x64 with the .NET 10 SDK. The interface is embedded in the executable. The native Windows host uses WebView2, OpenCvSharp, Windows Raw Input and SendInput.
+
+```powershell
+dotnet publish App -c Release -r win-x64 --self-contained true -o Release
+dotnet run --project Tests -c Release
+dotnet run --project Tests -c Release -- --built-in
+dotnet run --project Tests -c Release -- --window
+.\Release\RobAFK.exe --check
+```
+
+The built-in test replays growing and ripe tables using synthetic frames, embedded references and a temporary profile. The window test uses simulated game input, a hidden popup with software rendering, and its own temporary library. Add `--no-previews` to skip capturing the test popup. The packaged check exits with code 0 once the embedded popup initializes. It does not start a macro.

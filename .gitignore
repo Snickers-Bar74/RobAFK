@@ -1,0 +1,13 @@
+**/bin/
+**/obj/
+Release/
+.vs/
+/Design/
+*.user
+*.log
+*.bak
+*.lnk
+/Rooms/
+/Vision/
+/ReferenceSetup/
+/routes.json

@@ -561,14 +561,18 @@ sealed partial class Popup:Form
     protected override void WndProc(ref Message m)
     {
         if(m.Msg==0x0312){Shortcut((int)m.WParam-100);return;}
-        if(m.Msg==0xff && capture!=null && GameFocused())game.Read(m.LParam,capture,(int)(Now-segmentStart));
+        if(m.Msg==0xff)
+        {
+            if(capture!=null && GameFocused())game.Read(m.LParam,capture,(int)(Now-segmentStart));
+            else if(scrollListening&&!Busy&&Input.IsWheel(m.LParam)&&Input.Focused(priceTarget))watch.Scroll(Now);
+        }
         if(m.Msg==0x218 && m.WParam==4 && Busy)Stop("Stopped before sleep.");
         base.WndProc(ref m);
     }
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         if(!quitting && e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Hide();return;}
-        quitting=true;stackTimer.Stop();timer.Stop();
+        quitting=true;StopWatching();timer.Stop();
         ReleaseVisuals();
         StayAwake(false);
         if(capture!=null){game.Record(0,null);capture=null;}

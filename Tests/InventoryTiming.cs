@@ -9,28 +9,43 @@ internal static class InventoryTiming
         var location=new BagLocation(Viewport.Options(size,size).Single(),1116,192);
         var watch=new InventoryWatch();
         watch.StartedProbe(0);
-        check(!watch.ProbeDue(50)&&watch.ProbeDue(80)&&!watch.StartItems(80),"closed inventory only polls the heading");
+        check(!watch.ProbeDue(39)&&watch.ProbeDue(40)&&!watch.StartItems(80),"closed inventory only polls the heading");
         watch.StartedProbe(80);
         watch.KeyChange(81,1);
         check(watch.ProbeDue(81)&&!watch.StartItems(81),"Tab wakes the heading check without assuming the Bag opened");
         watch.StartedProbe(81);
-        watch.Opened(location);
+        watch.Opened(location,82);
         int first=watch.Revision;
-        check(watch.StartItems(82)&&!watch.KeyChange(97,1)&&watch.ProbeDue(97)&&!watch.StartItems(97),
-            "item scan starts immediately and held Tab does not dismiss it");
+        check(watch.StartItems(82)&&!watch.StartItems(95)&&!watch.KeyChange(97,1)&&watch.ProbeDue(97)&&watch.StartItems(97),
+            "opening immediately scans and quickly retries while items appear");
         watch.KeyChange(98,0);
         check(watch.KeyChange(99,2)&&first!=watch.Revision&&watch.Bag==null&&!watch.ProbeDue(100),
             "Escape invalidates an unfinished scan and suppresses the outgoing frame");
         watch.KeyChange(110,0);
         watch.KeyChange(111,4);
         check(watch.ProbeDue(111),"a new interaction bypasses the close delay");
-        watch.Opened(location);
+        watch.Opened(location,112);
         int second=watch.Revision;
         watch.Closed(121);
         check(second!=watch.Revision&&watch.Bag==null&&!watch.StartItems(122),"visual close cancels a late item result");
-        watch.Opened(location);
+        watch.Opened(location,123);
+        check(watch.StartItems(600)&&!watch.StartItems(639)&&watch.StartItems(640),"settled item scans back off to 40 ms");
+        watch.StartedProbe(640);
+        var beforeScroll=watch.Revision;
+        watch.Scroll(642);
+        check(beforeScroll!=watch.Revision&&watch.ProbeDue(642)&&watch.StartItems(642),
+            "wheel invalidates the pre-scroll result and bypasses the settled interval");
+        var scrolling=watch.Revision;
+        watch.Scroll(649);
+        check(scrolling==watch.Revision&&watch.StartItems(656)&&!watch.StartItems(669)&&watch.StartItems(670),
+            "a continuous wheel burst does not starve scans");
         watch.Reset();
-        check(watch.Bag==null&&watch.ProbeDue(123),"focus and resize reset the cached heading");
+        watch.Scroll(671);
+        check(watch.Bag==null&&watch.Matches==null&&watch.ProbeDue(671)&&!watch.StartItems(671),
+            "focus and resize clear the heading and item cache, and scrolling cannot reopen them");
+        watch.KeyChange(680,4);
+        watch.StartedProbe(1200);
+        check(watch.ProbeDue(1214),"holding E keeps the opening check fast through a long interaction");
 
         var title=BuiltInRoom.Default.Map.References.Single(r=>r.Key=="bagTitle");
         using var header=Cv2.ImDecode(Convert.FromBase64String(title.Png),ImreadModes.Grayscale);
@@ -94,6 +109,28 @@ internal static class InventoryTiming
         area=bag.CaptureArea(bag.Inventory);
         using var inventory=new Mat(frame,new Rect(area.X,area.Y,area.Width,area.Height));
         Bench("open grid only",()=>StackReader.ReadRegion(inventory,bag,book,effect));
+        Bench("first scan",()=>StackReader.ReadRegion(inventory,bag,book,effect,new StackMatches()));
+        var matches=new StackMatches();
+        Bench("repeat scan",()=>StackReader.ReadRegion(inventory,bag,book,effect,matches));
+        if(bag.X>=507&&size.Width==1920&&size.Height==1080)
+        {
+            // Move the container by a row without changing the Bag, then
+            // alternate between those two images to exercise real scroll work.
+            using var scrolled=inventory.Clone();
+            int x=bag.X-507-bag.Inventory.X,y=bag.Y-bag.Inventory.Y;
+            using var rows=new Mat(inventory,new Rect(x,y+76,454,606));
+            using var shifted=new Mat(scrolled,new Rect(x,y,454,606));
+            rows.CopyTo(shifted);
+            using var last=new Mat(scrolled,new Rect(x,y+608,454,74));
+            last.SetTo(Scalar.All(44));
+            var expected=StackReader.ReadRegion(scrolled,bag,book,effect)!.Tags;
+            if(expected.SequenceEqual(tags)||!expected.SequenceEqual(StackReader.ReadRegion(scrolled,bag,book,effect,matches)!.Tags)
+                ||!tags.SequenceEqual(StackReader.ReadRegion(inventory,bag,book,effect,matches)!.Tags))
+                throw new Exception("Scrolling changed cached recognition");
+            bool alternate=false;
+            Bench("scroll without cache",()=>StackReader.ReadRegion((alternate=!alternate)?inventory:scrolled,bag,book,effect));
+            Bench("scroll with cache",()=>StackReader.ReadRegion((alternate=!alternate)?inventory:scrolled,bag,book,effect,matches));
+        }
         if(tags.Length>0)
         {
             using var labeled=ContainerStability.Paint(inventory,area,tags,book.Overlay,out var background);

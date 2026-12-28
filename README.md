@@ -45,7 +45,9 @@ In **Net worth**, switch on **Stack prices**, hide the popup and open your Bag i
 
 Open a box, safe, nightstand or vehicle trunk beside your Bag. Prices, collection bookmarks and high-value outlines also appear on recognized items in the left-hand six-column grid. RobAFK looks for the English **Bag** heading and the left grid's dividers, so the container can have a different title. Scroll to bring an entire item into view and move the cursor away if a tooltip covers it. Other layouts may be skipped. Loot detection is read-only and leaves net worth tracking and automatic deposits limited to the Large Nightstand.
 
-Tab and E trigger a faster check for the Bag heading. The overlay still waits for visual confirmation before showing prices. Tab or Escape hides existing labels on the next key check. Mouse clicks and other bindings work through a separate check of the Bag heading that can hide labels while an item scan is still running. RobAFK does not intercept these keys.
+Tab and E trigger a faster check for the Bag heading. Holding E keeps the check active through long interactions. After the Bag appears, the overlay listens for mouse wheel movement to refresh prices faster during scrolling. This does not record or intercept input. The scanner also polls for changes when you use other controls. Tab or Escape hides existing labels on the next key check. A separate heading check can hide labels while an item scan is still running.
+
+During an open inventory session, RobAFK reuses matches for identical panels and icons. The scanner checks the grid position and rarity before reusing an icon and reads the current quantity whenever a panel changes. Closing the Bag or switching apps clears these temporary matches.
 
 While labels are visible, RobAFK keeps a temporary copy of the inventory area behind them in memory. If a slot still matches, RobAFK removes its own overlay pixels from the next scan so prices and outlines don't interfere with recognition. A visible change to an item or count bypasses this correction for that slot. Hiding the overlay clears the reference. This check saves no screenshots.
 

@@ -35,15 +35,29 @@ internal static class StackTests
             Cv2.Rectangle(slot,new Rect(0,68,74,6),Scalar.All(new[]{62,75,128}[i]),-1);
         }
         var tags=StackReader.Read(frame,book)!.Tags;
+        var matches=new StackMatches();
+        var size=new System.Drawing.Size(1920,1080);
+        var bag=new BagLocation(Viewport.Options(size,size).Single(),716,192);
+        var r=bag.Inventory;
+        using var crop=new Mat(frame,new Rect(r.X,r.Y,r.Width,r.Height));
+        StackTag[] Cached(PriceBook value)=>StackReader.ReadRegion(crop,bag,value,null,matches)!.Tags;
+        check(Cached(book).SequenceEqual(tags)&&Cached(book).SequenceEqual(tags),"unchanged Bag reuses exact matches across rarities");
         check(Header(frame)&&tags.Select(t=>t.Value).SequenceEqual(new long[]{4000,6000,8000})&&tags[0].Slot.Left==716,
             "shifted personal Bag distinguishes three rarities with an identical icon");
         var updated=book.Update(book.Items[1],"Harvest Bag",6500) with{Enabled=true};
         var file=Path.Combine(dir,"stack-test.json");
         File.WriteAllBytes(file,System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(updated,Storage.Json));
         var saved=PriceBook.Load(file);
+        check(Cached(saved)[1].Value==6500,"a price edit invalidates saved item matches");
         check(saved.Enabled&&StackReader.Read(frame,saved)!.Tags.Select(t=>t.Value).SequenceEqual(new long[]{4000,6500,8000}),
             "price edits persist and apply to just one tier");
+        for(int y=0;y<15;y++)
+        for(int x=0;x<8;x++)
+            frame.Set(192+53+y,716+62+x,(byte)(50+37*" .:+=#".IndexOf(WorthReader.Font[y][2*9+x])));
+        check(Cached(saved)[0].Value==8000,"a new quantity on a known item updates immediately");
+        Cv2.Rectangle(frame,new Rect(716+62,192+53,8,15),Scalar.All(44),-1);
         Cv2.Rectangle(frame,new Rect(716,192+68,74,6),Scalar.All(69),-1);
+        check(Cached(saved).Length==2,"cached matches cannot override a changed rarity");
         check(StackReader.Read(frame,book)!.Tags.Length==2,"ambiguous rarity suppresses the affected label");
         var limited=book with{Items=book.Items.Where(r=>r.Id!=book.Items[1].Id).ToArray()};
         var sample=StackReader.Read(frame,limited)!.Unknown.Single();

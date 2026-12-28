@@ -104,6 +104,8 @@ internal static class VisualTests
         cross.Hide();
         check(!IsWindowVisible(cross.Handle),"overlay hidden on deactivation");
         using var prices=new PriceOverlay();
+        check(Input.ListenForScroll(prices.Handle)&&Input.ListenForScroll(0)&&Input.GetForegroundWindow()==before,
+            "inventory wheel hints register and release without taking focus");
         var tag=new StackTag(new(40,70,74,74),10,PriceBook.Default.Items[0]);
         prices.Display([tag],bounds.Location);
         check(IsWindowVisible(prices.Handle)&&GetWindowRect(prices.Handle,out var labels)&&

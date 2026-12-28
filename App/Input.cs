@@ -107,6 +107,19 @@ internal static class Input
         return GetLastInputInfo(ref info)?unchecked((uint)Environment.TickCount-info.Time):0;
     }
     internal static int InventoryKeys()=>(GetAsyncKeyState(9)<0?1:0)|(GetAsyncKeyState(27)<0?2:0)|(GetAsyncKeyState(69)<0?4:0);
+    // Only the mouse is registered while the inventory is visible. No hooks,
+    // input suppression or recording. A registration failure leaves polling active.
+    internal static bool ListenForScroll(nint hwnd)
+    {
+        Device[] devices=[new(){Page=1,Usage=2,Flags=hwnd!=0?256u:1u,Window=hwnd}];
+        return RegisterRawInputDevices(devices,1,(uint)Marshal.SizeOf<Device>());
+    }
+    internal static bool IsWheel(nint handle)
+    {
+        uint size=(uint)Marshal.SizeOf<Raw>();
+        return GetRawInputData(handle,0x10000003,out var raw,ref size,(uint)Marshal.SizeOf<Header>())!=uint.MaxValue
+            &&raw.Header.Type==0&&(raw.Data.Buttons&1024)!=0;
+    }
     internal static bool PriceShortcutHeld()=>GetAsyncKeyState(17)<0&&GetAsyncKeyState(16)<0&&GetAsyncKeyState(72)<0;
     internal static bool ShortcutHeld()=>GetAsyncKeyState(18)<0 || GetAsyncKeyState(91)<0 || GetAsyncKeyState(92)<0;
     public static (nint Window,uint Pid) Game()

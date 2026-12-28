@@ -107,6 +107,7 @@ internal static class ContainerStability
     public static void Replay(string[] files)
     {
         int failures=0,checks=0;
+        var matches=new StackMatches();
         foreach(var file in files)
         {
             using var scene=Fixture(file);
@@ -120,6 +121,8 @@ internal static class ContainerStability
                 {
                     using var clean=BagReplay.Filter(raw,look);
                     var first=StackReader.ReadRegion(clean,bag,Book,look)!.Tags;
+                    if(!first.SequenceEqual(StackReader.ReadRegion(clean,bag,Book,look,matches)!.Tags))
+                        throw new Exception($"Cached scan changed the first result in {file} at {width}px");
                     if(first.Length==0)throw new Exception($"No labels to check in {file}");
                     if(Path.GetFileName(file)=="jammer.jpg"&&!first.Any(t=>t.Slot.Left<width*.57))
                         throw new Exception($"Missing safe test stack at {width}px");
@@ -132,7 +135,7 @@ internal static class ContainerStability
                             background??=current;
                             using var captured=BagReplay.Filter(painted,look);
                             background.Restore(captured,area);
-                            var next=StackReader.ReadRegion(captured,bag,Book,look)!.Tags;
+                            var next=StackReader.ReadRegion(captured,bag,Book,look,matches)!.Tags;
                             checks++;
                             if(first.SequenceEqual(next))continue;
                             failures++;

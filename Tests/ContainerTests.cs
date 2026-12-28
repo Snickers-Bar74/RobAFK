@@ -27,6 +27,10 @@ internal static class ContainerTests
         FillSlot(frame,609,192);
         check(StackReader.Read(frame,book)!.Tags.Single().Slot.Left==1116,"lone icons outside the Bag do not create container or equipment labels");
         OverlayBackground? previous=null;
+        var matches=new StackMatches();
+        var size=new System.Drawing.Size(1920,1080);
+        var bag=new BagLocation(Viewport.Options(size,size).Single(),1116,192);
+        using var crop=new Mat(frame,new Rect(bag.Inventory.X,bag.Inventory.Y,bag.Inventory.Width,bag.Inventory.Height));
         foreach(var (dx,dy) in new[]{(0,0),(2,74),(0,14),(-3,45)})
         {
             int left=609+dx,top=192+dy,rows=dy==0?9:8;
@@ -39,6 +43,8 @@ internal static class ContainerTests
             FillSlot(frame,left,top);
             FillSlot(frame,left+380,top+76*(rows-1));
             var view=StackReader.Read(frame,book)!;
+            check(StackReader.ReadRegion(crop,bag,book,null,matches)!.Tags.SequenceEqual(view.Tags),
+                $"cached item positions follow container scroll to {dx},{dy}");
             check(view.Tags.Length==3&&view.Tags.Any(t=>t.Slot.Left==left&&t.Slot.Top==top)&&
                 view.Tags.Any(t=>t.Slot.Left==left+380&&t.Slot.Top==top+76*(rows-1))&&
                 view.Tags.Any(t=>t.Slot.Left==1116&&t.Slot.Top==192),

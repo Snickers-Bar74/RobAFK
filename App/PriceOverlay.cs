@@ -172,7 +172,7 @@ sealed partial class Popup
     bool readingStacks,priceFailed,damagedPriceFile,shortcutDown,pricesHidden;
     readonly System.Windows.Forms.Timer stackTimer=new(){Interval=15};
     readonly InventoryWatch watch=new();
-    bool readingTitle;
+    bool readingTitle,scrollListening;
     nint priceWindow;
     (nint Window,uint Pid) priceTarget;
     Rectangle priceBounds;
@@ -224,6 +224,7 @@ sealed partial class Popup
         if(damagedPriceFile&&File.Exists(pricesFile))File.Copy(pricesFile,pricesFile+"."+DateTime.UtcNow.Ticks+".bak");
         File.WriteAllBytes(pricesFile+".tmp",JsonSerializer.SerializeToUtf8Bytes(next,Json));
         File.Move(pricesFile+".tmp",pricesFile,true);
+        StopScroll();
         watch.Reset();
         prices=next;
         pricesHidden=false;
@@ -233,8 +234,16 @@ sealed partial class Popup
         PostPrices(true);
     }
 
+    void StopScroll()
+    {
+        if(!scrollListening)return;
+        if(capture==null)Input.ListenForScroll(0);
+        scrollListening=false;
+    }
+
     void StopWatching()
     {
+        StopScroll();
         if(!stackTimer.Enabled)return;
         stackTimer.Stop();
         priceOverlay?.Hide();
@@ -270,6 +279,7 @@ sealed partial class Popup
         bool held=Input.PriceShortcutHeld();
         if(held&&!shortcutDown)
         {
+            StopScroll();
             pricesHidden=!pricesHidden;
             priceOverlay?.Hide();
             watch.Reset();
@@ -277,10 +287,18 @@ sealed partial class Popup
         }
         shortcutDown=held;
         if(pricesHidden)return;
-        if(watch.KeyChange(now,Input.InventoryKeys()))priceOverlay?.Hide();
+        if(watch.KeyChange(now,Input.InventoryKeys()))
+        {
+            StopScroll();
+            priceOverlay?.Hide();
+        }
         if(readingTitle||!watch.ProbeDue(now))return;
         watch.StartedProbe(now);
-        ProbeInventory(priceTarget,bounds,watch.Revision);
+        // ReadRegion verifies the heading itself. Avoid a second screen
+        // capture on item ticks, but keep checking for close during long scans.
+        if(!readingStacks&&watch.Bag is {} bag&&watch.StartItems(now))
+            ReadInventory(priceTarget,bounds,watch.Revision,bag);
+        else ProbeInventory(priceTarget,bounds,watch.Revision);
     }
 
     bool StillWatching((nint Window,uint Pid) target,Rectangle bounds,int revision)=>
@@ -293,6 +311,7 @@ sealed partial class Popup
     void InventoryGone(int revision)
     {
         if(revision!=watch.Revision||quitting||IsDisposed)return;
+        StopScroll();
         watch.Closed(Now);
         priceOverlay?.Hide();
     }
@@ -318,7 +337,8 @@ sealed partial class Popup
                 if(previous!=null)InventoryGone(revision);
                 return;
             }
-            watch.Opened(location);
+            if(watch.Bag==null)scrollListening=Input.ListenForScroll(Handle);
+            watch.Opened(location,Now);
             if(!readingStacks&&watch.StartItems(Now))ReadInventory(target,bounds,revision,location);
         }
         catch(Exception ex) when(CaptureError(ex))
@@ -331,6 +351,7 @@ sealed partial class Popup
     async void ReadInventory((nint Window,uint Pid) target,Rectangle bounds,int revision,BagLocation location)
     {
         var current=prices;
+        var matches=watch.Matches;
         var effect=displayFilter.Active;
         var background=priceOverlay?.Background;
         var capture=location.CaptureArea(location.Inventory);
@@ -341,7 +362,7 @@ sealed partial class Popup
             var view=await Task.Run(()=>{
                 frame=GameFrame.Grab(target,capture,color:true);
                 background?.Restore(frame,capture);
-                return StackReader.ReadRegion(frame,location,current,effect);
+                return StackReader.ReadRegion(frame,location,current,effect,matches);
             });
             if(!StillWatching(target,bounds,revision))return;
             if(view==null){InventoryGone(revision);return;}

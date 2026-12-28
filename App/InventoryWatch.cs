@@ -6,14 +6,16 @@ internal sealed class InventoryWatch
 {
     public int Revision {get;private set;}
     public BagLocation? Bag {get;private set;}
-    long nextProbe,nextItems,fastUntil;
+    public StackMatches? Matches {get;private set;}
+    long nextProbe,nextItems,fastUntil,scrollUntil;
     int keys;
 
     public void Reset()
     {
         Revision++;
         Bag=null;
-        nextProbe=nextItems=fastUntil=0;
+        Matches=null;
+        nextProbe=nextItems=fastUntil=scrollUntil=0;
         keys=0;
     }
 
@@ -26,6 +28,7 @@ internal sealed class InventoryWatch
         if(pressed==0)return false;
         fastUntil=now+450;
         nextProbe=0;
+        nextItems=0;
         if((pressed&3)==0)return false;
         if(Bag==null)
         {
@@ -42,25 +45,40 @@ internal sealed class InventoryWatch
     public bool ProbeDue(long now)=>now>=nextProbe;
     public void StartedProbe(long now)
     {
-        nextProbe=now+(Bag!=null||now<fastUntil?14:80);
+        nextProbe=now+(Bag!=null||now<fastUntil||(keys&4)!=0?14:40);
     }
-    public void Opened(BagLocation location)
+    public void Opened(BagLocation location,long now)
     {
-        if(Bag==null)nextProbe=0;
+        if(Bag==null)
+        {
+            Matches=new();
+            nextProbe=nextItems=0;
+            fastUntil=Math.Max(fastUntil,now+250);
+        }
         Bag=location;
+    }
+    public void Scroll(long now)
+    {
+        if(Bag==null)return;
+        // Drop work from before a burst. Coalesce successive wheel messages
+        // so sustained scrolling can't starve the one active reader.
+        if(now>=scrollUntil)Revision++;
+        scrollUntil=now+210;
+        nextItems=nextProbe=0;
     }
     public void Closed(long now)
     {
         Revision++;
         Bag=null;
-        nextItems=0;
+        Matches=null;
+        nextItems=scrollUntil=0;
         fastUntil=now+220;
         nextProbe=now+14;
     }
     public bool StartItems(long now)
     {
         if(Bag==null||now<nextItems)return false;
-        nextItems=now+80;
+        nextItems=now+(now<scrollUntil||now<fastUntil?14:40);
         return true;
     }
 }

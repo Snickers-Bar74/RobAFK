@@ -239,7 +239,7 @@ internal static class StackReader
         return hits>=13;
     }
     static (ItemRate Item,int Count)? LargeMatch(Mat frame,Mat? bgr,int px,int py,int cols,int rows,
-        Dictionary<string,ItemRate> lookup)
+        Dictionary<string,ItemRate> lookup,StackMatches? matches)
     {
         if(cols>1&&Gutter(frame,bgr,px,py,true))cols=1;
         if(rows>1&&Gutter(frame,bgr,px,py,false))rows=1;
@@ -250,7 +250,12 @@ internal static class StackReader
             int width=across*76-2,height=down*76-2;
             using var area=new Mat(frame,new Rect(px,py,width,height));
             if(Tier(area,bgr,px,py) is not {} tier)continue;
-            if(ItemCatalog.Identify(area,tier) is not {} key||!lookup.TryGetValue(key,out var rate))continue;
+            var rate=matches?.Find(area,tier);
+            if(rate==null)
+            {
+                if(ItemCatalog.Identify(area,tier) is not {} key||!lookup.TryGetValue(key,out rate))continue;
+                matches?.Remember(area,rate);
+            }
             using var end=new Mat(area,new Rect(width-74,height-74,74,74));
             int count=ReadQuantity(end,rate);
             if(count==0&&!LootCollections.Matches(rate.Key,"All"))continue;
@@ -277,8 +282,11 @@ internal static class StackReader
             int h=view.Area.Top+view.Area.Height*210/1080-y;
             using var src=new Mat(header,new Rect(view.Area.Left,y-band.Y,view.Area.Width,h));
             using var strip=src.Resize(new OpenCvSharp.Size(1920,90),0,0,InterpolationFlags.Cubic);
-            // The personal Bag moves horizontally when opened without storage.
-            var hit=Vision.Find(strip,title with{Height=90,Y=title.Y-120,Margin=800});
+            // Try the common two-panel position first. The personal Bag
+            // can move horizontally, so retain the full heading search.
+            var expected=title with{Height=90,Y=title.Y-120,Margin=3};
+            var hit=Vision.Find(strip,expected);
+            if(!hit.Found||hit.Dx!=0||hit.Dy!=0)hit=Vision.Find(strip,expected with{Margin=800});
             if(!hit.Found||Math.Abs(hit.Dy)>20)continue;
             int x=1116+hit.Dx;
             if(x<0||x+454>1920)continue;
@@ -329,7 +337,7 @@ internal static class StackReader
         return ReadRegion(inventory,bag,book,effect);
     }
 
-    internal static StackView? ReadRegion(Mat raw,BagLocation bag,PriceBook book,Colour? effect=null)
+    internal static StackView? ReadRegion(Mat raw,BagLocation bag,PriceBook book,Colour? effect=null,StackMatches? matches=null)
     {
         var region=bag.Inventory;
         var view=bag.View;
@@ -339,6 +347,7 @@ internal static class StackReader
         using var gray=bgr?.CvtColor(ColorConversionCodes.BGR2GRAY);
         var frame=gray??normalized;
         if(!Verify(frame,bag,region,title,3))return null;
+        matches?.Begin(book,bag);
         int x=bag.X-region.X,y=bag.Y-region.Y;
         var grids=new List<LootGrid>{new(x,y)};
         if(LootGrid.Container(frame,x,y) is {} container)grids.Add(container);
@@ -350,16 +359,22 @@ internal static class StackReader
         try
         {
             var lookup=book.Items.Where(t=>!t.Custom).ToDictionary(t=>t.Key);
-            foreach(var item in book.Items.Where(i=>i.Icon.Length>0))templates.Add((item,item.Decode()));
-            foreach(var grid in grids)
+            for(int index=0;index<grids.Count;index++)
             {
+                var grid=grids[index];
+                if(unknown.Count==0&&matches?.Unchanged(index,grid,normalized) is {} unchanged)
+                {
+                    tags.AddRange(unchanged);
+                    continue;
+                }
+                int start=tags.Count;
                 ulong covered=0;
                 for(int row=0;row<grid.Rows;row++)
                 for(int col=0;col<6;col++)
                 {
                     int px=grid.X+col*76,py=grid.Y+row*76;
                     if((covered&(1UL<<(6*row+col)))!=0)continue;
-                    if(LargeMatch(frame,bgr,px,py,6-col,grid.Rows-row,lookup) is {} large)
+                    if(LargeMatch(frame,bgr,px,py,6-col,grid.Rows-row,lookup,matches) is {} large)
                     {
                         var rate=large.Item;
                         var pos=view.Project(title with{X=px+region.X,Y=py+region.Y,W=rate.Cols*76-2,H=rate.Rows*76-2});
@@ -370,9 +385,18 @@ internal static class StackReader
                     }
                     using var cell=new Mat(frame,new Rect(px,py,74,74));
                     if(Tier(cell,bgr,px,py) is not {} tier)continue;
+                    // Unpriced samples added below also compete as templates.
+                    // Once any are present, preserve the full ambiguity check.
+                    if(unknown.Count==0&&matches?.Find(cell,tier) is {} cached)
+                    {
+                        AddSingle(cell,cached,px,py);
+                        continue;
+                    }
                     using var center=new Mat(cell,new Rect(10,17,54,36));
                     Cv2.MeanStdDev(center,out _,out var dev);
                     if(dev.Val0<9)continue;
+                    if(templates.Count==0)
+                        foreach(var item in book.Items.Where(i=>i.Icon.Length>0))templates.Add((item,item.Decode()));
                     double best=0,second=0;
                     ItemRate? match=null;
                     foreach(var (item,sample) in templates)
@@ -395,14 +419,21 @@ internal static class StackReader
                         continue;
                     }
                     if(match==null||match.Name==""||best<.76||best-second<.05)continue;
-                    int count=ReadQuantity(cell,match);
-                    if(count==0&&!LootCollections.Matches(match.Key,"All"))continue;
-                    var slot=view.Project(title with{X=px+region.X,Y=py+region.Y,W=74,H=74});
-                    tags.Add(new(slot,count,match));
+                    if(unknown.Count==0)matches?.Remember(cell,match);
+                    AddSingle(cell,match,px,py);
                 }
+                if(unknown.Count==0)matches?.Save(index,grid,normalized,tags.GetRange(start,tags.Count-start).ToArray());
             }
             return new(tags.ToArray(),unknown.ToArray());
         }
         finally{foreach(var t in templates)t.Image.Dispose();}
+
+        void AddSingle(Mat cell,ItemRate item,int px,int py)
+        {
+            int count=ReadQuantity(cell,item);
+            if(count==0&&!LootCollections.Matches(item.Key,"All"))return;
+            var slot=view.Project(title with{X=px+region.X,Y=py+region.Y,W=74,H=74});
+            tags.Add(new(slot,count,item));
+        }
     }
 }

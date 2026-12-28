@@ -37,7 +37,8 @@ const worthUI=(()=>{
    (points.length>1?'<div class="sub">'+delta(v.total-points[0].values.total)+' since '+date(points[0].at)+'</div>'+chart(points):
    '<p class="sub">Your first total sets the starting point for the chart.</p>'):
    '<h2 class="spaced">Track your first total</h2><p class="info">RobAFK adds the value of your Bag and one Large Nightstand. Moving items between them keeps your total the same.</p>';
-  const table='<div class="surface spaced">'+row('bag','Bag','<b>'+(v?cash(v.bag):'—')+'</b>')+row('store','Large Nightstand','<b>'+(v?cash(v.nightstand):'—')+'</b>')+'</div>';
+  const solo=v&&priceUI.solo()?row('store','Solo sale (+50%)','<b class="soloPayout">'+cash(Math.round(v.total*1.5))+'</b>'):'';
+  const table='<div class="surface spaced">'+row('bag','Bag','<b>'+(v?cash(v.bag):'—')+'</b>')+row('store','Large Nightstand','<b>'+(v?cash(v.nightstand):'—')+'</b>')+solo+'</div>';
   const caption=last?'<div class="foot">'+(last.manual?'Entered':'Scanned')+' '+date(last.at)+'<em></em>'+btn('worth:history','History '+icon('arrow',14),'link')+'</div>':'';
   const hint=warning||(state.enabled?'Keep both totals visible for a second each time you open the same Large Nightstand.':
    'Enable Auto-scan to read both totals when you open your Large Nightstand, or enter them yourself.');

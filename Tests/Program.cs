@@ -194,6 +194,9 @@ static class Test
                 await Click("back");
                 await Eval("$('priceCollection').value='';$('priceCollection').dispatchEvent(new Event('input',{bubbles:true}))");
                 await Click("price:editor");await Until("$('lootPreview')?.naturalWidth===764");await Snap("loot-editor");
+                await Click("price:flip:solo");
+                Assert(await Eval("document.querySelector('[aria-label=\"Solo sale total (+50%)\"]').ariaChecked==='false'")=="true","solo estimates can be switched off");
+                await Click("price:flip:solo");
                 var preview=await Eval("$('lootPreview').src");
                 await Click("price:display:Per slot");await Click("price:tab:Highlights");
                 await Until("$('lootPreview')?.naturalWidth===764");await Snap("loot-highlights");
@@ -228,6 +231,7 @@ static class Test
                 await Eval("$('bagValue').value='548,158'");
                 await Click("worth:save");
                 await Until("document.body.innerText.includes('$2,054,158')");
+                Assert(await Eval("document.querySelector('.soloPayout').textContent==='$3,081,237'")=="true","solo estimate leaves tracked balances unchanged");
                 foreach(int amount in new[]{606000,610000,599200,675000,700300,698500,780000})
                 {
                     await Click("worth:add");

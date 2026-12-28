@@ -21,6 +21,7 @@ internal static class LootCollections
 internal sealed record LootOptions
 {
     public bool PerSlot {get;init;}
+    public bool Solo {get;init;}=true;
     public int Size {get;init;}=12;
     public int Opacity {get;init;}=100;
     public string Align {get;init;}="Center";

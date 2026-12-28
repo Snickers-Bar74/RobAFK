@@ -54,6 +54,9 @@ internal static class WorthTests
         }
         var pair=new Balances(548158,1506000);
         check(Read(frame)==pair,"both headings and grouped dollar amounts are read together");
+        var estimates=StackReader.Read(frame,PriceBook.Default)!.Totals;
+        check(estimates.Length==2&&estimates[0].Payout==2259000&&estimates[1].Payout==822237&&
+            estimates.All(t=>!t.VisibleOnly&&t.Bounds.Bottom<=138),"solo totals use full balances even without visible items");
         Cv2.Rectangle(frame,new Rect(1537,155,8,19),Scalar.Black,-1);
         check(Read(frame)==null,"one obscured balance rejects the whole reading");
 

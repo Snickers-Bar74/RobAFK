@@ -41,6 +41,10 @@ Auto-scan starts off. It reads a narrow strip of the focused game window locally
 
 ## Stack prices
 
+**Solo +50%** shows the estimated sale payout above each panel using the game's displayed total, including items off screen. If the total is unreadable, **Visible · Solo +50%** uses only recognized, visible stacks with readable quantities. That fallback uses your configured unit prices. RobAFK adds 50% once to each total and rounds to the nearest dollar, with halves rounded up. Actual buyer payouts can vary.
+
+The **Net worth** screen shows a separate solo estimate for the last recorded Bag and Large Nightstand combined. The sale bonus never changes stack prices or recorded balances. Toggle **Stack prices → Customize → Labels → Solo sale total (+50%)** and choose **Apply changes** to control both estimates.
+
 In **Net worth**, switch on **Stack prices**, hide the popup and open your Bag in ROB RUN. This works independently of Auto-scan. The overlay places each stack's estimated value above its icon, leaving the quantity and mouse input alone. Use windowed or borderless mode. The overlay hides when the inventory closes, the game loses focus or a macro, recording or calibration runs.
 
 Open a box, safe, nightstand or vehicle trunk beside your Bag. Prices, collection bookmarks and high-value outlines also appear on recognized items in the left-hand six-column grid. RobAFK looks for the English **Bag** heading and the left grid's dividers, so the container can have a different title. Scroll to bring an entire item into view and move the cursor away if a tooltip covers it. Other layouts may be skipped. Loot detection is read-only and leaves net worth tracking and automatic deposits limited to the Large Nightstand.

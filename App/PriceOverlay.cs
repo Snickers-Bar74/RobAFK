@@ -10,6 +10,7 @@ namespace RobAFK;
 internal sealed class PriceOverlay():LayeredOverlay("RobAFK stack values")
 {
     StackTag[] shown=[];
+    SoloTotal[] shownTotals=[];
     Rectangle region;
     internal OverlayBackground? Background {get;private set;}
 
@@ -17,6 +18,7 @@ internal sealed class PriceOverlay():LayeredOverlay("RobAFK stack values")
     {
         Background=null;
         shown=[];
+        shownTotals=[];
         base.Hide();
     }
 
@@ -126,13 +128,14 @@ internal sealed class PriceOverlay():LayeredOverlay("RobAFK stack values")
         g.Restore(original);
     }
 
-    internal static byte[] Render(Rectangle region,StackTag[] tags,bool full,LootOptions options,float pulse)
+    internal static byte[] Render(Rectangle region,StackTag[] tags,bool full,LootOptions options,float pulse,SoloTotal[]? totals=null)
     {
         using var image=new Bitmap(region.Width,region.Height,PixelFormat.Format32bppPArgb);
         using(var g=Graphics.FromImage(image))
         {
             g.TranslateTransform(-region.X,-region.Y);
             Draw(g,tags,full,options,pulse);
+            if(totals!=null)foreach(var total in totals)total.Draw(g);
         }
         var data=image.LockBits(new(Point.Empty,image.Size),ImageLockMode.ReadOnly,image.PixelFormat);
         try
@@ -145,19 +148,20 @@ internal sealed class PriceOverlay():LayeredOverlay("RobAFK stack values")
     }
 
     internal void Display(StackTag[] tags,Point origin,bool full=false,LootOptions? options=null,
-        OpenCvSharp.Mat? frame=null,Rectangle capture=default)
+        OpenCvSharp.Mat? frame=null,Rectangle capture=default,SoloTotal[]? totals=null)
     {
-        if(tags.Length==0){Hide();return;}
+        totals??=[];
+        if(tags.Length==0&&totals.Length==0){Hide();return;}
         options??=Defaults;
         bool animate=options.Pulse&&tags.Any(t=>t.Rate.Tier=="Exotic"&&options.ShowPrice(t));
-        bool changed=options!=shownOptions||full!=fullAmounts||!tags.SequenceEqual(shown);
+        bool changed=options!=shownOptions||full!=fullAmounts||!tags.SequenceEqual(shown)||!totals.SequenceEqual(shownTotals);
         if(animate||changed)
         {
-            region=tags.Select(t=>t.Slot).Aggregate(Rectangle.Union);
-            var buffer=Render(region,tags,full,options,animate?(float)(.5+.5*Math.Sin(Environment.TickCount64*.003)):1);
-            if(changed)Background=frame==null?null:new OverlayBackground(frame,capture,region,tags,buffer);
+            region=tags.Select(t=>t.Slot).Concat(totals.Select(t=>t.Bounds)).Aggregate(Rectangle.Union);
+            var buffer=Render(region,tags,full,options,animate?(float)(.5+.5*Math.Sin(Environment.TickCount64*.003)):1,totals);
+            if(changed)Background=frame==null||tags.Length==0?null:new OverlayBackground(frame,capture,region,tags,buffer);
             Upload(buffer,region.Size,new Point(origin.X+region.X,origin.Y+region.Y));
-            shown=tags;fullAmounts=full;shownOptions=options;
+            shown=tags;shownTotals=totals;fullAmounts=full;shownOptions=options;
         }
         ShowAt(new(origin.X+region.X,origin.Y+region.Y));
     }
@@ -367,11 +371,11 @@ sealed partial class Popup
             if(!StillWatching(target,bounds,revision))return;
             if(view==null){InventoryGone(revision);return;}
             if(view.Unknown.Length>0)unpriced=view.Unknown;
-            if(view.Tags.Length==0){priceOverlay?.Hide();return;}
+            if(view.Tags.Length==0&&view.Totals.Length==0){priceOverlay?.Hide();return;}
             try
             {
                 priceOverlay??=new();
-                priceOverlay.Display(view.Tags,bounds.Location,current.FullAmounts,current.Overlay,frame,capture);
+                priceOverlay.Display(view.Tags,bounds.Location,current.FullAmounts,current.Overlay,frame,capture,view.Totals);
             }
             catch(Exception)
             {

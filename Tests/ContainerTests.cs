@@ -98,7 +98,11 @@ internal static class ContainerTests
         }
         var book=PriceBook.Default;
         using var clean=Decode(original,ImreadModes.Color);
-        var baseline=StackReader.Read(clean,book)!.Tags;
+        var initial=StackReader.Read(clean,book)!;
+        var baseline=initial.Tags;
+        if(!initial.Totals.Select(t=>t.Payout).SequenceEqual(new long[]{877893,6543})||initial.Totals.Any(t=>t.VisibleOnly))
+            throw new Exception("Small Storage and Bag should use the full heading amounts for solo estimates");
+        Console.WriteLine("PASS Solo +50% Small Storage $877,893 and Bag $6,543");
         var left=baseline.Where(t=>t.Slot.X<1100).ToArray();
         if(left.Length!=33||left.Sum(t=>t.Value)!=585262||baseline.Length!=38||baseline.Sum(t=>t.Value)!=589624)
             throw new Exception("Unexpected initial Small Storage or Bag total");

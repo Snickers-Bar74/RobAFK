@@ -35,6 +35,10 @@ internal static class StackTests
             Cv2.Rectangle(slot,new Rect(0,68,74,6),Scalar.All(new[]{62,75,128}[i]),-1);
         }
         var tags=StackReader.Read(frame,book)!.Tags;
+        var solo=StackReader.Read(frame,book)!.Totals.Single();
+        check(solo.VisibleOnly&&solo.Base==18000&&solo.Payout==27000,"an unreadable heading falls back to visible stacks only");
+        check(StackReader.Read(frame,book with{Overlay=new(){Solo=false}})!.Totals.Length==0,"solo overlay can be disabled");
+        check(new SoloTotal(default,101,false).Payout==152,"half-dollar solo estimates round up once");
         var matches=new StackMatches();
         var size=new System.Drawing.Size(1920,1080);
         var bag=new BagLocation(Viewport.Options(size,size).Single(),716,192);
@@ -83,12 +87,15 @@ internal static class StackTests
         var file=Path.Combine(root,"ReferenceSetup","inventory.png");
         using var frame=Cv2.ImRead(file,ImreadModes.Grayscale);
         if(frame.Empty())throw new InvalidDataException("Missing reference inventory.");
-        var baseline=StackReader.Read(frame,PriceBook.Default)!.Tags;
+        var initial=StackReader.Read(frame,PriceBook.Default)!;
+        var baseline=initial.Tags;
         Console.WriteLine("Detected "+baseline.Length+" stacks");
         foreach(int width in new[]{1920,2560,1600,1280,3840})
         {
             using var scaled=frame.Resize(new OpenCvSharp.Size(width,width*9/16));
             var result=StackReader.Read(scaled,PriceBook.Default);
+            if(result==null||!result.Totals.Select(t=>t.Payout).SequenceEqual(new long[]{2259000,822237}))
+                throw new Exception($"Solo estimates differ at {width}px");
             if(!Header(scaled)||result==null||result.Unknown.Length!=0||result.Tags.Length!=51||
                 result.Tags.Where(t=>t.Slot.Left>width*1100/1920).Sum(t=>t.Value)!=548158||
                 result.Tags.Where(t=>t.Slot.Left<width*1100/1920).Sum(t=>t.Value)!=1506000||
@@ -105,12 +112,13 @@ internal static class StackTests
                 {
                     canvas.DrawImage(source,0,0,width,scaled.Height);
                     PriceOverlay.Draw(canvas,result.Tags,full,options);
+                    foreach(var total in result.Totals)total.Draw(canvas);
                 }
                 using var buffer=new MemoryStream();
                 display.Save(buffer,System.Drawing.Imaging.ImageFormat.Png);
                 using var composited=Cv2.ImDecode(buffer.ToArray(),ImreadModes.Color);
                 var again=StackReader.Read(composited,PriceBook.Default)!;
-                if(!result.Tags.SequenceEqual(again.Tags))
+                if(!result.Tags.SequenceEqual(again.Tags)||!result.Totals.Select(t=>t.Payout).SequenceEqual(again.Totals.Select(t=>t.Payout)))
                     throw new Exception($"Overlay changed recognition at {width}px, size={options.Size}, full={full}");
                 if(width==1280&&options.Size==12)
                 {
@@ -122,13 +130,14 @@ internal static class StackTests
             }
             Console.WriteLine($"PASS {width}px all stack prices match and sum to both inventory totals");
         }
-        using var preview=new Bitmap(1000,750);
+        using var preview=new Bitmap(1000,778);
         using var original=new Bitmap(file);
         using(var g=Graphics.FromImage(preview))
         {
-            g.TranslateTransform(-590,-135);
+            g.TranslateTransform(-590,-107);
             g.DrawImageUnscaled(original,0,0);
             PriceOverlay.Draw(g,baseline);
+            foreach(var total in initial.Totals)total.Draw(g);
         }
         string path=Path.Combine(Path.GetTempPath(),"RobAFK-stacks-"+Guid.NewGuid()+".png");
         preview.Save(path,System.Drawing.Imaging.ImageFormat.Png);

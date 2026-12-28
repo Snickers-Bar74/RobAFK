@@ -53,10 +53,10 @@ internal static class ContainerStability
         return scene;
     }
     internal static Mat Paint(Mat source,Rectangle area,StackTag[] tags,LootOptions options,out OverlayBackground background,
-        Mat? underlying=null,float pulse=1)
+        Mat? underlying=null,float pulse=1,SoloTotal[]? totals=null)
     {
-        var bounds=tags.Select(t=>t.Slot).Aggregate(Rectangle.Union);
-        var pixels=PriceOverlay.Render(bounds,tags,options.Size==15,options,pulse);
+        var bounds=tags.Select(t=>t.Slot).Concat((totals??[]).Select(t=>t.Bounds)).Aggregate(Rectangle.Union);
+        var pixels=PriceOverlay.Render(bounds,tags,options.Size==15,options,pulse,totals);
         background=new OverlayBackground(underlying??source,area,bounds,tags,pixels);
         using var layer=Mat.FromPixelData(bounds.Height,bounds.Width,MatType.CV_8UC4,pixels);
         using var overlay=new Bitmap(bounds.Width,bounds.Height,(int)layer.Step(),PixelFormat.Format32bppPArgb,layer.Data);
@@ -120,7 +120,8 @@ internal static class ContainerStability
                 foreach(var look in new[]{Colour.Original,new Colour(40,8,3,-4)})
                 {
                     using var clean=BagReplay.Filter(raw,look);
-                    var first=StackReader.ReadRegion(clean,bag,Book,look)!.Tags;
+                    var initial=StackReader.ReadRegion(clean,bag,Book,look)!;
+                    var first=initial.Tags;
                     if(!first.SequenceEqual(StackReader.ReadRegion(clean,bag,Book,look,matches)!.Tags))
                         throw new Exception($"Cached scan changed the first result in {file} at {width}px");
                     if(first.Length==0)throw new Exception($"No labels to check in {file}");
@@ -131,13 +132,14 @@ internal static class ContainerStability
                         OverlayBackground? background=null;
                         foreach(float pulse in new[]{1f,0f,.5f})
                         {
-                            using var painted=Paint(raw,area,first,style,out var current,clean,pulse);
+                            using var painted=Paint(raw,area,first,style,out var current,clean,pulse,initial.Totals);
                             background??=current;
                             using var captured=BagReplay.Filter(painted,look);
                             background.Restore(captured,area);
-                            var next=StackReader.ReadRegion(captured,bag,Book,look,matches)!.Tags;
+                            var reading=StackReader.ReadRegion(captured,bag,Book,look,matches)!;
+                            var next=reading.Tags;
                             checks++;
-                            if(first.SequenceEqual(next))continue;
+                            if(first.SequenceEqual(next)&&initial.Totals.SequenceEqual(reading.Totals))continue;
                             failures++;
                             Console.WriteLine($"{Path.GetFileName(file)} at {width} width, {style.Size}px: {first.Length} -> {next.Length} tags");
                         }

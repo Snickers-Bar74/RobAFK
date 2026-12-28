@@ -70,7 +70,7 @@ internal static class WorthReader
 
     // Read from the right edge. Each group of three adds a 4.5 px separator.
     // Reject the entire pair if a symbol is missing, obscured or ambiguous.
-    static long? Amount(Mat line,int right,int top)
+    internal static long? Amount(Mat line,int right,int top)
     {
         long value=0,place=1;
         int previous=-1;

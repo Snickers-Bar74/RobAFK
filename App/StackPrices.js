@@ -101,7 +101,8 @@ const priceUI=(()=>{
     control('Display',buttons('display',['Stack total','Per slot'],draft.perSlot?'Per slot':'Stack total'))+
     control('Position',buttons('align',['Left','Center','Right'],draft.align))+
     slider('size','Font size',10,15,' px')+slider('opacity','Background',35,100,'%')+
-    control('Full amounts',tog('price:flip:full',full,'Full amounts'));
+    control('Full amounts',tog('price:flip:full',full,'Full amounts'))+
+    control('Solo sale total (+50%)',tog('price:flip:solo',draft.solo,'Solo sale total (+50%)'));
   }else if(tab==='Highlights'){
    body=control(mark+'Collection items','<select class="field" aria-label="Mark collection items" data-loot="collection">'+listSets(draft.collection,true)+'</select>')+
     '<p class="sub">Bookmarks stay visible below the price minimum.</p>'+
@@ -193,5 +194,5 @@ const priceUI=(()=>{
    }
   }
  }
- return {set,page,action,shortcut,restore:()=>{if(screen==='lootEditor')requestPreview();else $('priceList').scrollTop=position}};
+ return {set,page,action,shortcut,solo:()=>book?.overlay?.solo!==false,restore:()=>{if(screen==='lootEditor')requestPreview();else $('priceList').scrollTop=position}};
 })();

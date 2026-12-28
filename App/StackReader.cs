@@ -89,7 +89,7 @@ internal record StackTag(Rectangle Slot,int Count,ItemRate Rate)
     public int Spaces=>Rate.Cols*Rate.Rows;
     public long Value=>(long)Rate.Price*Count;
 }
-internal record StackView(StackTag[] Tags,ItemRate[] Unknown);
+internal record StackView(StackTag[] Tags,ItemRate[] Unknown,SoloTotal[] Totals);
 
 // The heading tells us where to capture. Positions stay in reference pixels
 // until projected to the game window. Round the edges to keep the same scale
@@ -99,7 +99,7 @@ internal sealed record BagLocation(Viewport View,int X,int Y)
     public Rectangle Heading=>Region(18,48,0);
     public Rectangle Inventory=>Region(X>=507?522:18,456,684);
     Rectangle Region(int before,int after,int below)=>Rectangle.FromLTRB(
-        Math.Max(0,(X-before)/12*12),(Y-57)/12*12,
+        Math.Max(0,(X-before)/12*12),(Y-(below>0?84:57))/12*12,
         Math.Min(1920,(X+after+11)/12*12),(Y+below+11)/12*12);
 
     public Rectangle CaptureArea(Rectangle region)
@@ -424,7 +424,8 @@ internal static class StackReader
                 }
                 if(unknown.Count==0)matches?.Save(index,grid,normalized,tags.GetRange(start,tags.Count-start).ToArray());
             }
-            return new(tags.ToArray(),unknown.ToArray());
+            var totals=book.Overlay.Solo?SoloTotal.Read(frame,bag,grids.Count==2,tags):[];
+            return new(tags.ToArray(),unknown.ToArray(),totals);
         }
         finally{foreach(var t in templates)t.Image.Dispose();}
 

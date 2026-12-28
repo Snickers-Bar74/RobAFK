@@ -94,6 +94,11 @@ internal static class InventoryTiming
         area=bag.CaptureArea(bag.Inventory);
         using var inventory=new Mat(frame,new Rect(area.X,area.Y,area.Width,area.Height));
         Bench("open grid only",()=>StackReader.ReadRegion(inventory,bag,book,effect));
+        if(tags.Length>0)
+        {
+            using var labeled=ContainerStability.Paint(inventory,area,tags,book.Overlay,out var background);
+            Bench("overlay cleanup",()=>background.Restore(labeled,area));
+        }
         Bench("items",()=>StackReader.Read(frame,book,effect));
         using var image=new Bitmap(1000,750);
         using var canvas=Graphics.FromImage(image);

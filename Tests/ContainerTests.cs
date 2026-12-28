@@ -26,6 +26,7 @@ internal static class ContainerTests
         FillSlot(frame,1590,192);
         FillSlot(frame,609,192);
         check(StackReader.Read(frame,book)!.Tags.Single().Slot.Left==1116,"lone icons outside the Bag do not create container or equipment labels");
+        OverlayBackground? previous=null;
         foreach(var (dx,dy) in new[]{(0,0),(2,74),(0,14),(-3,45)})
         {
             int left=609+dx,top=192+dy,rows=dy==0?9:8;
@@ -42,6 +43,8 @@ internal static class ContainerTests
                 view.Tags.Any(t=>t.Slot.Left==left+380&&t.Slot.Top==top+76*(rows-1))&&
                 view.Tags.Any(t=>t.Slot.Left==1116&&t.Slot.Top==192),
                 $"generic box and player Bag align independently at offset {dx},{dy}");
+            using var color=frame.CvtColor(ColorConversionCodes.GRAY2BGR);
+            previous=ContainerStability.CheckChanges(color,view.Tags,previous,check);
             using var band=new Mat(frame,new Rect(0,120,1920,90));
             check(WorthReader.Read(band,new(1920,1080),out bool storage)==null&&!storage,
                 "loot box does not register as owned storage");

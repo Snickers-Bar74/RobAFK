@@ -112,6 +112,7 @@ static class Test
         }
         if(args is ["--inventory-timing",var imageFile]){InventoryTiming.Run(imageFile);return 0;}
         if(args is ["--containers",var samplesDir]){ContainerTests.Replay(samplesDir);return 0;}
+        if(args is ["--stability",_,..]){ContainerStability.Replay(args[1..]);return 0;}
         if(args is ["--small-storage",var pathToShot]){ContainerTests.SmallStorage(pathToShot);return 0;}
         if(args is ["--stacks",var folder]){StackTests.Replay(folder);return 0;}
         if(args is ["--catalog",var samples]){CatalogTests.Replay(samples);return 0;}

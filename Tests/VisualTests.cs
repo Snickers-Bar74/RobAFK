@@ -110,7 +110,13 @@ internal static class VisualTests
             labels.Location==new Point(bounds.Left+40,bounds.Top+70)&&labels.Width-labels.X==74&&labels.Height-labels.Y==74&&
             (GetWindowLongW(prices.Handle,-20)&0x80800a0)==0x80800a0&&Input.GetForegroundWindow()==before,
             "stack labels occupy projected slots without taking clicks or focus");
+        using var pixels=new OpenCvSharp.Mat(250,300,OpenCvSharp.MatType.CV_8UC3,OpenCvSharp.Scalar.All(47));
+        var shifted=tag with{Slot=new Rectangle(150,100,74,74)};
+        prices.Display([shifted],bounds.Location,frame:pixels,capture:new Rectangle(0,0,300,250));
+        check(prices.Background!=null&&GetWindowRect(prices.Handle,out var moved)&&
+            moved.Location==new Point(bounds.Left+150,bounds.Top+100)&&Input.GetForegroundWindow()==before,
+            "redraw and move updated prices without taking focus");
         prices.Display([],bounds.Location);
-        check(!IsWindowVisible(prices.Handle),"empty inventory removes the price overlay");
+        check(!IsWindowVisible(prices.Handle)&&prices.Background==null,"empty inventory removes prices and cached pixels");
     }
 }

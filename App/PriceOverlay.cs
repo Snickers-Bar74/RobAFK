@@ -11,6 +11,14 @@ internal sealed class PriceOverlay():LayeredOverlay("RobAFK stack values")
 {
     StackTag[] shown=[];
     Rectangle region;
+    internal OverlayBackground? Background {get;private set;}
+
+    internal override void Hide()
+    {
+        Background=null;
+        shown=[];
+        base.Hide();
+    }
 
     bool fullAmounts;
     LootOptions? shownOptions;
@@ -118,28 +126,37 @@ internal sealed class PriceOverlay():LayeredOverlay("RobAFK stack values")
         g.Restore(original);
     }
 
-    internal void Display(StackTag[] tags,Point origin,bool full=false,LootOptions? options=null)
+    internal static byte[] Render(Rectangle region,StackTag[] tags,bool full,LootOptions options,float pulse)
+    {
+        using var image=new Bitmap(region.Width,region.Height,PixelFormat.Format32bppPArgb);
+        using(var g=Graphics.FromImage(image))
+        {
+            g.TranslateTransform(-region.X,-region.Y);
+            Draw(g,tags,full,options,pulse);
+        }
+        var data=image.LockBits(new(Point.Empty,image.Size),ImageLockMode.ReadOnly,image.PixelFormat);
+        try
+        {
+            var buffer=new byte[data.Stride*image.Height];
+            Marshal.Copy(data.Scan0,buffer,0,buffer.Length);
+            return buffer;
+        }
+        finally{image.UnlockBits(data);}
+    }
+
+    internal void Display(StackTag[] tags,Point origin,bool full=false,LootOptions? options=null,
+        OpenCvSharp.Mat? frame=null,Rectangle capture=default)
     {
         if(tags.Length==0){Hide();return;}
         options??=Defaults;
         bool animate=options.Pulse&&tags.Any(t=>t.Rate.Tier=="Exotic"&&options.ShowPrice(t));
-        if(animate||options!=shownOptions||full!=fullAmounts||!tags.SequenceEqual(shown))
+        bool changed=options!=shownOptions||full!=fullAmounts||!tags.SequenceEqual(shown);
+        if(animate||changed)
         {
             region=tags.Select(t=>t.Slot).Aggregate(Rectangle.Union);
-            using var image=new Bitmap(region.Width,region.Height,PixelFormat.Format32bppPArgb);
-            using(var g=Graphics.FromImage(image))
-            {
-                g.TranslateTransform(-region.X,-region.Y);
-                Draw(g,tags,full,options,animate?(float)(.5+.5*Math.Sin(Environment.TickCount64*.003)):1);
-            }
-            var data=image.LockBits(new(Point.Empty,image.Size),ImageLockMode.ReadOnly,image.PixelFormat);
-            try
-            {
-                var buffer=new byte[data.Stride*image.Height];
-                Marshal.Copy(data.Scan0,buffer,0,buffer.Length);
-                Upload(buffer,image.Size);
-            }
-            finally{image.UnlockBits(data);}
+            var buffer=Render(region,tags,full,options,animate?(float)(.5+.5*Math.Sin(Environment.TickCount64*.003)):1);
+            if(changed)Background=frame==null?null:new OverlayBackground(frame,capture,region,tags,buffer);
+            Upload(buffer,region.Size,new Point(origin.X+region.X,origin.Y+region.Y));
             shown=tags;fullAmounts=full;shownOptions=options;
         }
         ShowAt(new(origin.X+region.X,origin.Y+region.Y));
@@ -315,11 +332,15 @@ sealed partial class Popup
     {
         var current=prices;
         var effect=displayFilter.Active;
+        var background=priceOverlay?.Background;
+        var capture=location.CaptureArea(location.Inventory);
+        OpenCvSharp.Mat? frame=null;
         readingStacks=true;
         try
         {
             var view=await Task.Run(()=>{
-                using var frame=GameFrame.Grab(target,location.CaptureArea(location.Inventory),color:true);
+                frame=GameFrame.Grab(target,capture,color:true);
+                background?.Restore(frame,capture);
                 return StackReader.ReadRegion(frame,location,current,effect);
             });
             if(!StillWatching(target,bounds,revision))return;
@@ -329,7 +350,7 @@ sealed partial class Popup
             try
             {
                 priceOverlay??=new();
-                priceOverlay.Display(view.Tags,bounds.Location,current.FullAmounts,current.Overlay);
+                priceOverlay.Display(view.Tags,bounds.Location,current.FullAmounts,current.Overlay,frame,capture);
             }
             catch(Exception)
             {
@@ -339,6 +360,6 @@ sealed partial class Popup
             }
         }
         catch(Exception ex) when(CaptureError(ex)){InventoryGone(revision);}
-        finally{readingStacks=false;}
+        finally{frame?.Dispose();readingStacks=false;}
     }
 }

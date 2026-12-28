@@ -47,6 +47,8 @@ Open a box, safe, nightstand or vehicle trunk beside your Bag. Prices, collectio
 
 Tab and E trigger a faster check for the Bag heading. The overlay still waits for visual confirmation before showing prices. Tab or Escape hides existing labels on the next key check. Mouse clicks and other bindings work through a separate check of the Bag heading that can hide labels while an item scan is still running. RobAFK does not intercept these keys.
 
+While labels are visible, RobAFK keeps a temporary copy of the inventory area behind them in memory. If a slot still matches, RobAFK removes its own overlay pixels from the next scan so prices and outlines don't interfere with recognition. A visible change to an item or count bypasses this correction for that slot. Hiding the overlay clears the reference. This check saves no screenshots.
+
 ![Stack prices on a saved inventory frame](docs/stack-prices.png)
 
 The dollar sign and label border show rarity. White, green, purple, gold and red indicate Common, Uncommon, Epic, Legendary and Exotic by default. Compact labels use K and M only when the shortened amount is exact. For example, $60,000 becomes $60K and $192,160 stays $192,160. Switch on **Full amounts** in **Stack prices** to show every digit. Press **Ctrl + Shift + H** with ROB RUN focused to temporarily hide or show the overlay.

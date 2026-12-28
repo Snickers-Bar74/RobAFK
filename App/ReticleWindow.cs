@@ -29,7 +29,7 @@ internal class LayeredOverlay:NativeWindow,IDisposable
         CreateHandle(new CreateParams{Caption=caption,Style=unchecked((int)0x80000000),
             ExStyle=Layered|Transparent|ToolWindow|NoActivate,Width=1,Height=1});
     }
-    internal void Upload(byte[] dib,Size size)
+    internal void Upload(byte[] dib,Size size,Point? position=null)
     {
         if(dib.Length!=checked(size.Width*size.Height*4))throw new InvalidDataException();
         nint dc=0,bmp=0,prior=0;
@@ -43,9 +43,11 @@ internal class LayeredOverlay:NativeWindow,IDisposable
             Marshal.Copy(dib,0,data,dib.Length);
             prior=SelectObject(dc,bmp);
             if(prior==0)throw new Win32Exception();
-            Point dest=last??default,origin=default;
+            // Move and redraw in one operation when the bounding box changes.
+            Point dest=position??last??default,origin=default;
             uint blend=0x01ff0000; // AC_SRC_OVER, global opacity 255, AC_SRC_ALPHA.
             if(!UpdateLayeredWindow(Handle,0,ref dest,ref size,dc,ref origin,0,ref blend,2))throw new Win32Exception();
+            if(last!=null)last=dest;
         }
         finally
         {
@@ -60,7 +62,7 @@ internal class LayeredOverlay:NativeWindow,IDisposable
         if(!SetWindowPos(Handle,-1,pt.X,pt.Y,0,0,0x0051))throw new Win32Exception();
         last=pt;
     }
-    internal void Hide(){if(last!=null){ShowWindow(Handle,0);last=null;}}
+    internal virtual void Hide(){if(last!=null){ShowWindow(Handle,0);last=null;}}
     public void Dispose(){if(Handle!=0)DestroyHandle();}
 }
 

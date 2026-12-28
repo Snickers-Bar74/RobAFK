@@ -9,6 +9,10 @@ internal readonly record struct LootGrid(int X,int Y,int Rows=9)
     internal const int Pitch=76, Width=454;
     public Rect Area=>new(X,Y,Width,Rows*Pitch-2);
 
+    // The gutter is a narrow, nearly uniform strip of the panel background.
+    // Ignore bright highlight strokes and the text/edge of a price badge.
+    static bool Divider(int a,int b)=>a+b is >=86 and <=185 && Math.Abs(a-b)<=36;
+
     public static LootGrid? Container(Mat frame,int bagX,int bagY)
     {
         int expected=bagX-507;
@@ -32,6 +36,7 @@ internal readonly record struct LootGrid(int X,int Y,int Rows=9)
                 for(int i=0;i<5;i++)
                 {
                     int j=x+(i+1)*Pitch;
+                    if(!Divider(row[j-2],row[j-1]))continue;
                     int middle=row[j-2]+row[j-1];
                     int a=Math.Abs(middle-row[j-5]-row[j-4]);
                     int b=Math.Abs(middle-row[j+1]-row[j+2]);
@@ -47,8 +52,8 @@ internal readonly record struct LootGrid(int X,int Y,int Rows=9)
         }
         if(best<4600)return null;
 
-        // Find the row phase by looking for a horizontal divider followed by
-        // the darker top of a cell. Ignore isolated edges and text.
+        // A cell starts with a dark gradient or a bright highlight stroke.
+        // Both give contrast against the gutter in the same position.
         int shift=0;
         best=0;
         for(int dy=-38;dy<38;dy++)
@@ -58,6 +63,7 @@ internal readonly record struct LootGrid(int X,int Y,int Rows=9)
             for(int n=1;n<=8;n++)
             {
                 int y=bagY+dy+n*Pitch;
+                var above=frame.RowSpan<byte>(y-3);
                 var a=frame.RowSpan<byte>(y-2);
                 var b=frame.RowSpan<byte>(y-1);
                 var c=frame.RowSpan<byte>(y);
@@ -66,8 +72,11 @@ internal readonly record struct LootGrid(int X,int Y,int Rows=9)
                 for(int x=left+5;x<left+Width-4;x+=7)
                 {
                     int mid=a[x]+b[x];
-                    if(mid is >=86 and <=185&&c[x] is >=26 and <=80)
-                        sum+=Math.Clamp(mid-c[x]-d[x],0,52);
+                    if(!Divider(a[x],b[x]))continue;
+                    int edge=c[x]+d[x];
+                    // Two neighboring highlights straddle a dark divider. A
+                    // single stroke also has a bright edge inside the slot.
+                    sum+=Math.Clamp(above[x]>100&&d[x]>100?edge-mid:mid-edge,0,52);
                 }
                 if(sum>740)support++;
                 score+=sum;

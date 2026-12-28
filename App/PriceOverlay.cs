@@ -25,8 +25,12 @@ internal sealed class PriceOverlay():LayeredOverlay("RobAFK stack values")
             new SizeF(5*scale,5*scale));
         using var glow=new Pen(Color.FromArgb(alpha/6,color),3*scale);
         using var stroke=new Pen(Color.FromArgb(alpha,color),Math.Max(1.1f,1.45f*scale));
+        // Keep the two-pixel gutters clear when the next capture includes the overlay.
+        var state=g.Save();
+        g.SetClip(r,CombineMode.Intersect);
         g.DrawPath(glow,outline);
         g.DrawPath(stroke,outline);
+        g.Restore(state);
     }
 
     static void Bookmark(Graphics g,Rectangle cell,float scale)
@@ -89,7 +93,9 @@ internal sealed class PriceOverlay():LayeredOverlay("RobAFK stack values")
             int pad=(int)Math.Round(6*scale);
             int box=Math.Min(cell.Width-4,(int)Math.Ceiling(width)+pad*2);
             int left=options.Align switch{"Left"=>cell.Left+2,"Right"=>cell.Right-2-box,_=>cell.X+(cell.Width-box)/2};
-            int top=cell.Top+Math.Max(1,(int)Math.Round(scale));
+            // At 720p the minimum badge height already fills the space above
+            // the icon sample. An extra pixel here can obscure the next scan.
+            int top=cell.Top+Math.Max(0,Math.Min((int)Math.Round(scale),(int)Math.Round(17*scale)-height));
             var rect=new RectangleF(left+.5f,top+.5f,box-1,height-1);
             using var shape=new GraphicsPath();
             float radius=Math.Max(3,5*scale);

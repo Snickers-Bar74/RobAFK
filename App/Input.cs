@@ -106,6 +106,8 @@ internal static class Input
         var info=new LastInput{Size=8};
         return GetLastInputInfo(ref info)?unchecked((uint)Environment.TickCount-info.Time):0;
     }
+    internal static int InventoryKeys()=>(GetAsyncKeyState(9)<0?1:0)|(GetAsyncKeyState(27)<0?2:0)|(GetAsyncKeyState(69)<0?4:0);
+    internal static bool PriceShortcutHeld()=>GetAsyncKeyState(17)<0&&GetAsyncKeyState(16)<0&&GetAsyncKeyState(72)<0;
     internal static bool ShortcutHeld()=>GetAsyncKeyState(18)<0 || GetAsyncKeyState(91)<0 || GetAsyncKeyState(92)<0;
     public static (nint Window,uint Pid) Game()
     {

@@ -8,8 +8,9 @@ const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll
 const btn=(act,t,c='pill',tip='')=>'<button class="'+c+'" data-act="'+act+'" '+(tip?'title="'+tip+'" aria-label="'+tip+'"':'')+'>'+t+'</button>';
 const dot='<i class="dot"></i>',brand='<svg class="routeMark" aria-hidden="true" width="21" height="21" viewBox="110 167 1004 1004" fill="currentColor"><path d="M321 254H846C983 254 1095 360 1095 500C1095 642 980 756 838 756H759L1049 1053Q1068 1086 1033 1086H862Q829 1086 807 1064L537 788Q511 764 476 764H154C130 764 124 746 136 728L210 621Q237 583 297 583H817C921 583 921 437 821 437H178C160 437 157 426 166 414L256 285Q279 254 321 254Z"/></svg>';
 const closeButton=()=>btn('hide',icon('close',20),'icon close','Close popup');
+const toolsMenu=()=>btn('worth:open','Net worth','link')+visualMenu();
 const visualMenu=()=>typeof displayUI==='undefined'?'':btn('visuals','Visuals','link visualLink'+(displayUI.isOn()?' visualOn':''));
-const chromeBar=(name='',tools='')=>'<header>'+(name?btn('back',icon('back',19),'icon','Back')+name:brand+'RobAFK')+'<em></em>'+(!name&&screen==='home'?visualMenu():tools)+closeButton()+'</header>';
+const chromeBar=(name='',tools='')=>'<header>'+(name?btn('back',icon('back',19),'icon','Back')+name:brand+'RobAFK')+'<em></em>'+(!name&&screen==='home'?toolsMenu():tools)+closeButton()+'</header>';
 const panel=(body,cls='')=>'<section class="panel '+cls+'">'+body+'</section>';
 const row=(i,label,v)=>'<div class="row">'+icon(i,18)+label+'<em></em>'+v+'</div>';
 const tog=(a,x,t)=>'<button class="switch" data-act="'+a+'" role="switch" aria-label="'+t+'" aria-checked="'+x+'"></button>';
@@ -34,7 +35,7 @@ const active=(b,on)=>b.replace('<button','<button aria-pressed="'+on+'"');
 const message=()=>'<div class="notice"><span>'+esc(notice)+'</span>'+btn('dismiss',icon('close',15),'icon','Dismiss')+'</div>';
 const startLabel=r=>r.delay===-1?'One interval':r.delay===5?'5 seconds':(r.delay/60).toFixed(2).replace(/\.?0+$/,'')+' min';
 function settingsFooter(){
- return '<div class="foot">'+btn('settings','Settings','link')+'<em></em>'+btn('jump','Jump only','link')+'<span>·</span>'+hot(3)+' stops all</div>'
+ return '<div class="foot">'+btn('settings',winter.extra('gear')+'Settings','link')+'<em></em>'+btn('jump','Jump only','link')+'<span>·</span>'+hot(3)+' stops all</div>'
 }
 function builtInMacro(){
  const r=profiles.find(p=>p.builtIn);
@@ -54,7 +55,7 @@ function home(){
  (r.deposit?row('next','Auto deposit',r.smart?.enabled?'<small>On with Smart farming</small>':tog('autoDeposit',!!r.autoDeposit,'Auto deposit')):'')+
  row('flag','Smart farming',btn('smart',(r.smart?.enabled?'On':'Off')+' '+icon('down',14),'link'))+row('jump','Anti-AFK jump <small>Every 2 min</small>',tog('afk',db.afk,'Anti-AFK jump'))+'</div>'+
  actions(btn('new',dot+'Record new'),main('run','Start loop'+icon('arrow',17)))+
- '<div class="foot">'+btn('settings','Settings','link')+(r.deposit?btn('depositNow','Deposit now','link'):'')+'<em></em>'+btn('limit',r.limit?'Stop after '+r.limit+(r.limit===1?' run':' runs'):'No run limit','link')+'<span>·</span>'+hot(3)+' stops all</div>');
+ '<div class="foot">'+btn('settings',winter.extra('gear')+'Settings','link')+(r.deposit?btn('depositNow','Deposit now','link'):'')+'<em></em>'+btn('limit',r.limit?'Stop after '+r.limit+(r.limit===1?' run':' runs'):'No run limit','link')+'<span>·</span>'+hot(3)+' stops all</div>');
 }
 function library(){
  return panel(chromeBar('Saved routes')+'<div class="surface library spaced">'+builtInMacro()+db.routes.map((r,i)=>btn('load:'+i,'<div class="overflow">'+esc(r.name)+'<small>'+countOf(r)+' tables · '+tm(Math.floor(total(r)/1000))+'</small></div><em></em>'+(i===db.active?icon('check'):''),'route')).join('')+'</div>'+actions(btn('manual','Build manually'),main('new',dot+'Record new')))
@@ -93,7 +94,7 @@ function editStep(){
 let version='';
 function settings(){
  let list=Array.from({length:11},(_,i)=>'F'+(i+1));
- return panel(chromeBar('Settings · '+esc(version))+'<div class="inline">'+btn('calibrate','Calibration')+btn('diagnostics','Failure images')+'</div>'+'<div class="surface spaced">'+['Start / pause','Next table','Finish recording','Stop all','Show / hide'].map((label,i)=>row(['repeat','next','check','stop','expand'][i],label,select('key'+i,label,list,hot(i)))).join('')+row('jump','Jump key',select('jump','Jump key',jumps,db.jump))+'</div><p class="info">Use different function keys. Jump only sends one jump every two minutes while ROB RUN has focus.</p>'+actions(btn('jump','Jump only'),main('saveSettings','Save settings')));
+ return panel(chromeBar('Settings · '+esc(version))+winter.choices()+'<div class="inline">'+btn('calibrate','Calibration')+btn('diagnostics','Failure images')+'</div>'+'<div class="surface spaced">'+['Start / pause','Next table','Finish recording','Stop all','Show / hide'].map((label,i)=>row(['repeat','next','check','stop','expand'][i],label,select('key'+i,label,list,hot(i)))).join('')+row('jump','Jump key',select('jump','Jump key',jumps,db.jump))+'</div><p class="info">Use different function keys. Jump only sends one jump every two minutes while ROB RUN has focus.</p>'+actions(btn('jump','Jump only'),main('saveSettings','Save settings')));
 }
 function tableStrip(p){
  const tiles=Array.from({length:p.tables},(_,i)=>{
@@ -145,6 +146,8 @@ function mini(){
 }
 function view(){
  switch(screen){
+ case 'prices':case 'priceEdit':case 'lootEditor':return priceUI.page();
+ case 'worth':case 'worthHistory':case 'worthEntry':return worthUI.page();
  case 'visuals':return displayUI.page();
  case 'pilot':return pilotPage();
  case 'roomOptions':return roomOptions();
@@ -171,9 +174,12 @@ function view(){
  }
 }
 function render(){
+ winter.apply();
  $('app').innerHTML=view();
+ winter.decorate();
  if(screen==='visuals')displayUI.paint();else displayUI.stopPreview();
  if(screen==='snapshot')wireCrop();
+ if(screen==='prices'||screen==='lootEditor')priceUI.restore();
  if(notice)$('app').firstElementChild.insertAdjacentHTML('beforeend',message());
  if(document.querySelector('.step-list'))document.querySelector('.step-list').scrollTop=scroll;
 }
@@ -198,6 +204,9 @@ function saveDraft(copy){
  save(next,()=>{draft=null;go('home')})
 }
 function back(){
+ if(screen==='lootEditor')return go('prices');
+ if(screen==='prices'||screen==='priceEdit')return go(screen==='prices'?'worth':'prices');
+ if(screen.startsWith('worth'))return worthUI.action('back');
  if(screen==='visuals')return displayUI.back();
  if(['teach','rooms','schedule','roomOptions'].includes(screen))return go('pilot');
  if(screen==='settings')return go(settingsFrom);
@@ -213,6 +222,8 @@ function back(){
 }
 let beforeRename;
 function act(key){
+ if(key.startsWith('price:'))return priceUI.action(key);
+ if(key.startsWith('worth:'))return worthUI.action(key.slice(6));
  if(key==='visuals')return displayUI.open();
  if(key.startsWith('vis:'))return displayUI.act(key.slice(4));
  let [a,j]=key.split(':'),n=+j;
@@ -284,7 +295,8 @@ function act(key){
  case 'hide':send('hide');break;
  case 'back':back();break;
  case 'yes':confirmation.callback();break;
- case 'settings':settingsFrom=screen;go('settings');break;
+ case 'settings':settingsFrom=screen;winter.edit();go('settings');break;
+ case 'winter':winter.update(j);break;
  case 'library':case 'limit':case 'move':go(a);break;
  case 'half':case 'hour':change({minutes:a==='half'?30:60});break;
  case 'afk':save({...db,afk:!db.afk},()=>go('home'));break;
@@ -310,7 +322,7 @@ function act(key){
  case 'saveSettings':{
   let selected=k=>document.querySelector('select[data-field="'+k+'"]').value;
   let ks=db.keys.map((_,i)=>+selected('key'+i).slice(1));
-  save({...db,keys:ks,jump:selected('jump')},()=>go(settingsFrom));break
+  save({...db,...winter.selection(),keys:ks,jump:selected('jump')},()=>go(settingsFrom));break
  }
  case 'edit':case 'manual':case 'new':
   editId=a==='edit'?db.active:-1;
@@ -372,6 +384,7 @@ document.addEventListener('change',e=>{
 });
 window.chrome.webview.addEventListener('message',({data:m})=>{
  switch(m.type){
+ case 'visibility':document.documentElement.classList.toggle('popupHidden',!m.visible);break;
  case 'split':draft=m.route;section=0;editId=-1;scroll=0;go('editor','Review '+countOf(draft)+' tables'+(draft.deposit?', Deposit':'')+' and Return. Save creates a new route.');break;
  case 'snapshot':{
   photo=m;const r=refs[m.key];
@@ -383,7 +396,9 @@ window.chrome.webview.addEventListener('message',({data:m})=>{
  case 'visualScene':displayUI.loadScene(m.jpeg);break;
  case 'visualWarning':displayUI.warning(m.message);break;
  case 'visualsSaved':displayUI.saved(m.prefs);break;
- case 'init':displayUI.init(m);version=m.version;refs=Object.fromEntries(m.refs.map(r=>[r.key,r]));db=m.library;keys=m.keys;jumps=m.jumps;profiles=m.rooms;selected=m.selected||profiles[0]?.id;go(room()&&(m.selected||!current())?'pilot':'home');break;
+ case 'worth':worthUI.set(m);if(screen.startsWith('worth')||screen==='confirm'&&confirmation.prev==='worthHistory')go('worth');break;
+ case 'prices':case 'lootHidden':case 'lootPreview':priceUI.set(m);break;
+ case 'init':priceUI.set(m);worthUI.set(m);displayUI.init(m);version=m.version;refs=Object.fromEntries(m.refs.map(r=>[r.key,r]));db=m.library;keys=m.keys;jumps=m.jumps;profiles=m.rooms;selected=m.selected||profiles[0]?.id;go(room()&&(m.selected||!current())?'pilot':'home');break;
  case 'rooms':
   if(selected!==m.selected){farmMode=null;nightEnd=null}
   profiles=m.rooms;selected=m.selected;if(screen!=='mini')go(screen==='roomOptions'?'roomOptions':'pilot',m.message);else roomMessage=m.message;break;
@@ -538,7 +553,7 @@ function quickInterval(minutes){
   '<option>Custom…</option></select>'+icon('down',14)+'</div>';
 }
 function pilotPage(){
- const r=room(),top='<header>'+brand+'RobAFK<em></em>'+visualMenu()+btn('home','Macros','link')+closeButton()+'</header>';
+ const r=room(),top='<header>'+brand+'RobAFK<em></em>'+toolsMenu()+btn('home','Macros','link')+closeButton()+'</header>';
  if(!r)return panel(top+'<h2 class="spaced">Walk your room once</h2>'+actions(main('teach','Map room'),'')+settingsFooter());
  const mode=chosenMode(),o=r.settings,done=r.collected.toString(2).split('1').length-1;
  const resume=!!(done||r.carrying||r.pendingTable);
@@ -549,7 +564,7 @@ function pilotPage(){
   mode==='night'?'Jumps every 2 minutes while waiting.':
   o.limit>1?'Stops after '+o.limit+' full harvests.':'Repeats until you press '+hot(3)+'.';
  return panel(top+'<div class="summary flex"><div>'+btn('rooms','<span>'+esc(r.name)+'</span>'+icon('down',17),'name','Choose room')+
- '<div class="sub">'+(resume?done+' of '+r.tables+' harvested':r.storage?(o.deposit?'Auto deposit on':'Auto deposit off'):'Tables only')+'</div></div><em></em>'+btn('roomOptions','Options')+'</div>'+
+ '<div class="sub">'+(resume?done+' of '+r.tables+' harvested':r.storage?(o.deposit?'Auto deposit on':'Auto deposit off'):'Tables only')+'</div></div><em></em>'+btn('roomOptions',winter.extra('sliders')+'Options')+'</div>'+
  (resume?tableStrip(r):'')+(r.pendingTable?harvestQuestion(r.pendingTable,false):positionGuide(r))+
  '<div class="segments runMode" role="group" aria-label="How long to farm">'+
  [['once','Once'],['repeat','Repeat'],['night','Overnight']].map(([key,name])=>active(btn('mode:'+key,name,''),mode===key)).join('')+'</div>'+
@@ -557,8 +572,8 @@ function pilotPage(){
  '<div class="runRows">'+schedule+
  (delay!==5?row('clock','Start after',btn('schedule',delayText(delay)+' '+icon('down',14),'link')):'')+'</div>'+
  '<p class="runNote">'+description+'</p>'+
- actions(main('farm',label+' <kbd>'+hot(0)+'</kbd>'),'')+
- '<div class="foot">'+btn('settings','Settings','link')+'<em></em>'+(delay?'Starts in '+delayText(delay):'Starts immediately')+' &nbsp; · &nbsp; '+hot(3)+' stops</div>','pilotPage');
+ actions(main('farm',winter.extra('play')+label+' <kbd>'+hot(0)+'</kbd>'),'')+
+ '<div class="foot">'+btn('settings',winter.extra('gear')+'Settings','link')+'<em></em>'+(delay?'Starts in '+delayText(delay):'Starts immediately')+' &nbsp; · &nbsp; '+hot(3)+' stops</div>','pilotPage');
 }
 function roomOptions(){
  const r=room(),o=r.settings;
@@ -622,5 +637,7 @@ function teachPage(){
  '<p class="info">Return to the same spot and view. When you see Start matched, press '+hot(2)+' to finish. '+hot(3)+' cancels.</p><p class="info">During learning, RobAFK observes game inputs and screen images. It stores route actions and cropped visual references locally.</p>'+
  actions(btn('back','Cancel'),main('learn','Begin in 3 seconds')));
 }
+/*WINTER_JS*/
+/*WORTH_JS*/
 /*VISUALS_JS*/
 send('hello');

@@ -23,6 +23,8 @@ public record Route(string Name, string Note, bool Motion, Step[][] Parts,
 
 public record Library(Route[] Routes, int Active, bool Afk, int[] Keys, string Jump, int Version = 1)
 {
+    public bool Winter {get;init;}=true;
+    public bool Snowfall {get;init;}=true;
     public static Library Empty => new([], 0, false, [5,6,7,8,9], "Space");
     public void Check()
     {

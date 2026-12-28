@@ -11,6 +11,9 @@ static class Test
         Console.WriteLine("PASS "+msg);
     }
     static void Engine(){
+        var legacy=System.Text.Json.JsonSerializer.Deserialize<Library>(
+            """{"routes":[],"active":0,"afk":false,"keys":[1,2,3,4,5],"jump":"Space","version":1}""",Storage.Json);
+        Assert(legacy is {Winter:true,Snowfall:true} && legacy.Keys[0]==1,"existing profiles get winter without losing hotkeys");
         var rec=new Recorder(true);
         rec.Press("W",true,0);rec.Press("E",true,100);rec.Press("E",true,104);
         rec.Move(4,-6,130);rec.Move(7,8,132);
@@ -103,6 +106,24 @@ static class Test
         }
         if(args.Length>=2&&args[0]=="--calibrate"){Calibrate.Check(args[1],args.Contains("--store"));return 0;}
         if(args.Length==2&&args[0]=="--prepare"){Calibrate.Prepare(args[1]);return 0;}
+        if(args is ["--worth",var path,var bag,var stored]){
+            WorthTests.Replay(path,bag=="none"?null:new(long.Parse(bag),long.Parse(stored)),Assert);
+            return 0;
+        }
+        if(args is ["--inventory-timing",var imageFile]){InventoryTiming.Run(imageFile);return 0;}
+        if(args is ["--containers",var samplesDir]){ContainerTests.Replay(samplesDir);return 0;}
+        if(args is ["--stacks",var folder]){StackTests.Replay(folder);return 0;}
+        if(args is ["--catalog",var samples]){CatalogTests.Replay(samples);return 0;}
+        if(args is ["--collections",var sets]){CatalogTests.Replay(sets,true);return 0;}
+        if(args is ["--exotic",var research]){ExoticTests.Replay(research);return 0;}
+        if(args is ["--bag-replay",var shotPath]){BagReplay.Run(shotPath);return 0;}
+        ContainerTests.Run(Assert);
+        InventoryTiming.Check(Assert);
+        BagReplay.Colors(Assert);
+        ExoticTests.Run(dir,Assert);
+        CatalogTests.Run(dir,Assert);
+        StackTests.Run(dir,Assert);
+        WorthTests.Run(dir,Assert);
         Engine();
         SmartTests.Run(Assert);
         VisualTests.Run(dir,Assert);
@@ -142,10 +163,84 @@ static class Test
                 Console.WriteLine("Captures "+dir);
                 await Until("!!document.querySelector('[data-act=farm]')",15000);
                 await Task.Delay(350);await Snap("first");
+                Assert(await Eval("document.documentElement.matches('.winter.snowfall') && (matchMedia('(prefers-reduced-motion: reduce)').matches ? getComputedStyle(document.querySelector('.flurry'),'::before').animationName==='none' : getComputedStyle(document.querySelector('.flurry'),'::before').animationName==='winter-drift')")=="true",
+                    "winter scene follows the system motion preference");
+                Assert(await Eval("getComputedStyle(document.querySelector('.primary')).backgroundImage.includes('rgb(168, 230, 255)')")=="true",
+                    "main action uses the light winter gradient");
+                Assert(await Eval("getComputedStyle(document.querySelector('[data-act=farm]'),'::after').backgroundImage.startsWith('url(\"data:image/svg+xml') && getComputedStyle(document.querySelector('[data-act=farm]'),'::after').pointerEvents==='none'")=="true",
+                    "the snow cap leaves the farming button clickable");
+                app.Hide();
+                await Until("getComputedStyle(document.querySelector('.flurry'),'::before').animationPlayState==='paused'");
+                app.Show();
+                await Until("getComputedStyle(document.querySelector('.flurry'),'::before').animationPlayState==='running'");
                 Assert(await Eval("document.body.innerText.includes('Six tables') && document.body.innerText.includes('Stand in your usual corner') && document.querySelectorAll('.primary').length===1")=="true"&&game.Log.Count==0,
                     "clean profile opens the built-in room without sending input");
                 Assert(await Eval("!document.querySelector('[data-act=switchStart]') && document.body.innerText.includes('Start farming')")=="true"&&game.Log.Count==0,
                     "corner starts need no position selector");
+                await Click("worth:open");await Snap("net-worth-empty");
+                await Click("price:toggle");
+                await Click("price:open");await Snap("stack-prices");
+                Assert(await Eval("document.querySelectorAll('.priceItem').length===512&&document.querySelector('.switch').getAttribute('aria-checked')==='true'")=="true",
+                    "stack overlay works independently of net worth scans");
+                await Eval("$('priceCollection').value='All';$('priceCollection').dispatchEvent(new Event('input',{bubbles:true}))");
+                Assert(await Eval("document.querySelectorAll('.priceItem').length===108")=="true","all collection variants show in one filter");
+                await Eval("$('priceCollection').value='Basic Collection 1';$('priceCollection').dispatchEvent(new Event('input',{bubbles:true}))");
+                await Snap("collections");
+                Assert(await Eval("document.querySelectorAll('.priceItem').length===4")=="true","filter shows just four required items");
+                await Click("price:edit:alcohol_box_1");await Snap("collection-detail");
+                Assert(await Eval("document.querySelectorAll('.lootUses b').length===2&&document.body.innerText.includes('×10')")=="true","an item shows both collections and quantities");
+                await Click("back");
+                await Eval("$('priceCollection').value='';$('priceCollection').dispatchEvent(new Event('input',{bubbles:true}))");
+                await Click("price:editor");await Until("$('lootPreview')?.naturalWidth===764");await Snap("loot-editor");
+                var preview=await Eval("$('lootPreview').src");
+                await Click("price:display:Per slot");await Click("price:tab:Highlights");
+                await Until("$('lootPreview')?.naturalWidth===764");await Snap("loot-highlights");
+                Assert(preview!=await Eval("$('lootPreview').src"),"slot pricing changes the native preview");
+                await Eval("document.querySelector('[data-loot=collection]').value='Basic Collection 1';document.querySelector('[data-loot=collection]').dispatchEvent(new Event('input',{bubbles:true}))");
+                await Click("price:flip:pulse");
+                await Click("price:tab:Colors");await Snap("loot-colors");
+                await Eval("document.querySelector('[data-loot=epic]').value='#88aaff';document.querySelector('[data-loot=epic]').dispatchEvent(new Event('input',{bubbles:true}))");
+                await Click("price:apply");await Until("!!$('priceQuery')");
+                Assert(PriceBook.Load(Path.Combine(dir,"stack-prices.json")).Overlay is {PerSlot:true,Pulse:true,Epic:"#88AAFF",Collection:"Basic Collection 1"},"editor changes survive save and reload");
+                await Click("price:format");
+                await Until("document.querySelector('.priceExample').textContent==='$60,000'");
+                await Click("price:format");
+                await Until("document.querySelector('.priceExample').textContent==='$60K'");
+                await Eval("$('priceQuery').value='Harvest Bag';$('priceQuery').dispatchEvent(new Event('input',{bubbles:true}))");
+                Assert(await Eval("document.querySelectorAll('.priceItem').length===3")=="true","price search finds all harvest tiers");
+                await Eval("$('priceTier').value='Epic';$('priceTier').dispatchEvent(new Event('input',{bubbles:true}))");
+                Assert(await Eval("document.querySelectorAll('.priceItem').length===1")=="true","rarity filter isolates one price");
+                await Click("price:edit:0-Epic");
+                await Eval("$('priceUnit').value='6,400'");
+                await Click("price:save");
+                await Until("document.body.innerText.includes('$6,400')");
+                await Click("price:edit:0-Epic");await Click("price:reset");
+                await Until("document.body.innerText.includes('$6,000')");
+                await Click("price:toggle");await Click("back");
+                await Click("worth:toggle");
+                Assert(await Eval("document.querySelector('.switch').getAttribute('aria-checked')==='true'")=="true","net worth scanning is opt-in");
+                await Click("worth:add");
+                await Eval("$('bagValue').value='-5';$('storageValue').value='1.506.000'");
+                await Click("worth:save");
+                Assert(await Eval("!!document.querySelector('.notice')")=="true","net worth rejects negative amounts");
+                await Eval("$('bagValue').value='548,158'");
+                await Click("worth:save");
+                await Until("document.body.innerText.includes('$2,054,158')");
+                foreach(int amount in new[]{606000,610000,599200,675000,700300,698500,780000})
+                {
+                    await Click("worth:add");
+                    await Eval($"$('bagValue').value='{amount}'");
+                    await Click("worth:save");
+                }
+                await Snap("net-worth");
+                Assert(await Eval("document.querySelectorAll('.worthPlot circle').length===8 && document.body.innerText.includes('+$231,842')")=="true","chart and change agree with manual entries");
+                await Click("worth:history");await Snap("net-worth-history");
+                await Click("worth:clear");await Click("back");
+                Assert(await Eval("document.querySelectorAll('.worthRecord').length===8")=="true","cancel keeps net worth snapshots");
+                await Click("worth:clear");await Click("yes");
+                await Until("document.body.innerText.includes('Track your first total')");
+                await Click("back");
+                Assert(game.Log.Count==0,"net worth controls never send game inputs");
                 await Click("visuals");
                 await Until("document.getElementById('vScene')?.dataset.ready==='true'");
                 await Click("vis:tone:1");await Snap("colours");
@@ -209,8 +304,23 @@ static class Test
                 await Click("roomOption:waitForAll");await Click("back");
                 Assert(await Eval("document.body.innerText.includes('Skips unripe plants')")=="true","ready-only mode explains when it stops");
                 await Click("roomOptions");await Click("roomOption:waitForAll");await Click("back");
-                await Click("settings");await Click("back");
-                Assert(await Eval("screen==='pilot'")=="true","settings returns to the selected room");
+                await Click("settings");
+                await Eval("document.querySelector('[data-field=key0]').value='F2'");
+                await Click("winter:snow");await Click("winter:classic");
+                Assert(await Eval("!document.documentElement.matches('.winter,.snowfall') && document.querySelector('[data-field=key0]').value==='F2'")=="true",
+                    "theme preview preserves edited shortcuts");
+                await Click("back");
+                Assert(await Eval("screen==='pilot' && document.documentElement.matches('.winter.snowfall')")=="true","back discards the theme preview and returns to the room");
+                await Click("settings");await Click("winter:classic");await Click("saveSettings");
+                await Until("screen==='pilot' && !document.documentElement.matches('.winter')");
+                await Snap("classic");
+                Assert(await Eval("getComputedStyle(document.querySelector('[data-act=farm]'),'::after').content==='none'")=="true","classic has no snow cap");
+                Assert(!new Storage(dir).Load().Winter,"classic theme persists");
+                await Click("settings");await Click("winter:scene");await Click("winter:snow");await Click("saveSettings");
+                await Until("screen==='pilot' && document.documentElement.matches('.winter:not(.snowfall)')");
+                Assert(new Storage(dir).Load() is {Winter:true,Snowfall:false},"winter can be saved without snow");
+                await Click("settings");await Click("winter:snow");await Click("saveSettings");
+                await Until("screen==='pilot' && document.documentElement.matches('.winter.snowfall')");
                 await Eval("kind='pilot';status={phase:'paused',paused:true,detail:'Paused',seconds:5,message:'Start · Two different route positions still match. Set this corner or face Harvest and choose Resume.',pilot:{tables:6,collected:0,growing:0,locating:true,canSetStart:true}};go('mini')");
                 await Until("!!document.querySelector('[data-act=setStart]')");
                 await Snap("corner");

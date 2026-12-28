@@ -1,0 +1,59 @@
+.priceShortcut{margin-top:10px;border-top:1px solid var(--edge);min-height:42px}
+.priceShortcut .link{padding-block:9px;font-size:14px}
+.priceShortcut+.actions{margin-top:6px}
+.priceList{max-height:300px;overflow:auto;scrollbar-width:thin;margin:13px 0;scrollbar-color:#777 transparent}
+.priceLabel{position:sticky;top:0;z-index:1;font-size:12px;color:#ccc;background:#1d1d1d;font-weight:600;padding:6px 9px;border-radius:5px}
+.priceItem{text-align:left;width:100%;border-radius:6px;padding:8px 9px 8px 2px;gap:10px}
+.priceItem+.priceItem{border-top:1px solid #ffffff10}
+.priceItem b{font-weight:600;font-variant-numeric:tabular-nums}
+.priceItem small{display:block;font-size:12px}
+.priceItem svg:not(.lootMark){color:var(--muted)}
+.prices img{border-radius:6px;flex:none}
+.prices .sub{font-size:12px}
+.priceFilter{display:grid;grid-template-columns:1fr 118px;gap:8px;margin-top:10px}
+.priceFilter .field{height:36px;margin:0;padding:6px 9px;font-size:13px;border-radius:10px}
+.priceFilter option{color:#eee;background:#171717}
+.priceSize{width:54px;flex:none;text-align:center;font-size:12px;color:#c5c5c5;font-weight:500}
+.priceItem span{text-align:left}
+.priceItem small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.priceItem b{flex:none}
+.priceList{height:250px;max-height:none}
+.priceStyle{min-height:36px;margin-top:6px;font-size:13px}
+.priceExample{padding:2px 7px;border-radius:6px;border:1px solid #947eb3;background:linear-gradient(#231e2c,#0a0d12);font:700 12px "Segoe UI",sans-serif}
+.priceExample b{color:#ceabff}
+html:has(.prices),body:has(.prices){filter:none}
+.lootMark{display:inline-block;color:#62eaf4;vertical-align:-2px;flex:none;margin-right:5px}
+.lootFind{position:relative}
+.lootFind .field,.lootEditor select.field{height:35px;font-size:13px;border-radius:10px;padding:5px 9px;text-align:left}
+.lootFind .field{padding-left:30px;margin-top:8px}
+.lootFind .lootMark{position:absolute;z-index:1;top:10px;left:11px;pointer-events:none}
+.prices select option{color:#eee;background:#181818}
+.lootUses{margin:14px 0;background:#62eaf40b;padding:10px 12px;border:1px solid #62eaf426;border-radius:12px}
+.lootUses .flex{font-size:13px;gap:5px;margin-bottom:5px}
+.lootUses small{font-size:12px}
+.priceStyle .link{padding:7px 0}
+.lootPreview{display:block;width:100%;height:74px;object-fit:contain;margin:15px 0 7px;background:#101010}
+.lootLegend{display:flex;font-size:12px;align-items:center;color:#c4c4c4;margin:0 1px 14px}
+.lootLegend i{width:12px;height:12px;border:1.5px solid #ffd46a;border-radius:3px;margin:0 6px 0 16px}
+.lootEditor .lootSegments{margin:0}
+.lootEditor .lootSegments button{height:30px;font-size:13px}
+.lootBody{margin-top:13px;padding:0 2px;min-height:254px}
+.lootBody>.lootSegments{margin-bottom:5px}
+.lootBody>.lootSegments button{font-size:12px;height:26px}
+.lootControl{display:flex;align-items:center;gap:10px;min-height:42px;font-size:13px;font-weight:500}
+.lootControl+.lootControl{border-top:1px solid #ffffff12}
+.lootControl .lootSegments{width:222px}
+.lootControl .lootSegments button{font-size:12px;height:25px}
+.lootControl .field{width:183px;margin:0;max-width:55%}
+.lootControl input[type=range]{width:154px;margin:0;accent-color:#fafafa;cursor:pointer}
+.lootControl output{font-size:12px;font-variant-numeric:tabular-nums;color:#ccc;min-width:48px;text-align:right}
+.lootControl input[type=color]{width:44px;height:26px;padding:0;cursor:pointer;overflow:hidden;background:none;border:1px solid #ffffff44;border-radius:8px}
+.lootControl input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+.lootControl input[type=color]::-webkit-color-swatch{border:0}
+.lootReset{margin-top:11px}
+.lootCash{display:flex;gap:4px;align-items:center;border:1px solid var(--edge);border-radius:9px;background:var(--glass);padding:5px 10px;color:var(--muted)}
+.lootCash input{font-variant-numeric:tabular-nums;border:none;background:transparent;text-align:right;color:white;width:95px;padding:0}
+.lootBody .sub{margin:2px 0 10px}
+.lootHelp{padding-top:8px}
+.lootEditor .actions{margin-top:15px}
+@media(max-width:380px){.lootControl .lootSegments{width:190px}.lootControl input[type=range]{width:120px}.lootControl{gap:6px}.lootLegend i{margin-left:8px}}

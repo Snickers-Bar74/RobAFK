@@ -19,13 +19,19 @@ internal static class GameFrame
            !ClientToScreen(window,ref origin)||rect.Width<400||rect.Height<240)return null;
         return new Rectangle(origin,rect.Size);
     }
-    public static Mat Grab((nint Window,uint Pid) game)
+    public static Mat Grab((nint Window,uint Pid) game,Rectangle? region=null,bool color=false)
     {
         var pt=Point.Empty;
         if(!Input.Focused(game)||IsIconic(game.Window)||!GetClientRect(game.Window,out var rect)
             ||!ClientToScreen(game.Window,ref pt)||rect.Width<400||rect.Height<240||
             !SystemInformation.VirtualScreen.Contains(new Rectangle(pt,rect.Size)))
             throw new InvalidOperationException("Bring the entire ROB RUN window into view.");
+        if(region is {} crop)
+        {
+            if(!rect.Contains(crop))throw new InvalidOperationException("Game resized during capture.");
+            pt.Offset(crop.Location);
+            rect.Size=crop.Size;
+        }
         using var bmp=new Bitmap(rect.Width,rect.Height,PixelFormat.Format32bppRgb);
         using(var graphics=Graphics.FromImage(bmp))
             graphics.CopyFromScreen(pt,Point.Empty,rect.Size,CopyPixelOperation.SourceCopy);
@@ -33,9 +39,7 @@ internal static class GameFrame
         var data=bmp.LockBits(rect,ImageLockMode.ReadOnly,PixelFormat.Format32bppRgb);
         try{
             using var pixels=Mat.FromPixelData(bmp.Height,bmp.Width,MatType.CV_8UC4,data.Scan0,data.Stride);
-            var gray=new Mat();
-            Cv2.CvtColor(pixels,gray,ColorConversionCodes.BGRA2GRAY);
-            return gray;
+            return pixels.CvtColor(color?ColorConversionCodes.BGRA2BGR:ColorConversionCodes.BGRA2GRAY);
         }finally{bmp.UnlockBits(data);}
     }
 }

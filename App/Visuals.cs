@@ -86,6 +86,7 @@ internal sealed class DisplayFilter(IColourDevice device):IDisposable
     static readonly float[] Identity=Colour.Original.Matrix();
     float[]? previous,applied;
     Colour current=Colour.Original;
+    internal Colour Active=>current;
     static bool Same(float[] a,float[] b)=>a.Length==b.Length&&a.Zip(b).All(p=>Math.Abs(p.First-p.Second)<.0001f);
     public void Set(Colour colour)
     {

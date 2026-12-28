@@ -1,0 +1,9 @@
+# Winter artwork
+
+The popup uses [Winter.jpg](../App/Winter.jpg), generated with built-in ImageGen in new image mode and encoded as a JPEG for the Windows executable. The moving flakes are drawn separately in [Winter.js](../App/Winter.js).
+
+## Generation prompt
+
+```text
+Use case: stylized-concept. Create one beautiful edge-to-edge original wide panoramic digital painting for the backdrop of a compact desktop app, landscape 2.1:1 aspect ratio. A cozy, magical, still Nordic mountain winter night in deep navy and luminous glacier blue tones. Sophisticated hand-painted, art-directed illustration with crisp graphic silhouettes and exquisite lighting, like premium winter travel poster concept art. Composition very important: one single intimate timber A-frame chalet on the RIGHT, at 75% of the image width and 62% height, about a quarter of the frame width. Clearly legible triangular steep roof loaded with thick blue-white snow, a tiny chimney, large glowing golden amber windows and a few warm lights casting pools of warm light onto the snow, in a clearing flanked by tall dark snow-laden pine trees. A winding trail arcs toward the cabin through a snowy bank. Fine layers of fir forest and majestic, sharp snow-covered alpine mountain peaks in the mid distance, cold diffused moonlight. A soft atmospheric streak of mint-turquoise aurora sweeping over the snowy peaks in the midnight indigo sky with a dusting of tiny stars. A few tiny falling snow specks only, no large flakes. Leave the entire LEFT third and the uppermost 20 percent of the frame especially dark navy, quiet and low contrast, distant silhouettes fading into dark blue, as text will be placed over these areas later. The cabin must be on the right. Fade very bottom edge into deep blue foreground shadows. No visible moon, people, animals, text, letters, watermarks, graphics, frame or user interface. Rich, refined, natural depth. Make it feel like a serene winter evening.
+```

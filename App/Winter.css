@@ -1,0 +1,152 @@
+/* Winter stays inside the popup. The game and its overlay use their own colors. */
+:root{--lodge:url("data:image/jpeg;base64,/*SCENE*/")}
+.winterSky{display:none}
+.weatherSettings{margin:16px 0 8px}
+.weatherSettings .segments{margin:0}
+.weatherSettings .weatherRow{min-height:43px;font-size:13px;padding:0 6px}
+html:not(.winter) .weatherRow{display:none}
+html.winter,html.winter body{
+ filter:none;background:#091529;color:#f4f9ff;
+ --text:#f4f9ff;--muted:#adc3da;--accent:#d2edff;--ink:#061729;
+ --edge:#b4d8ff30;--glass:linear-gradient(155deg,#94cfff17,#90c3ff0b 66%,#73baff10);
+ --white:linear-gradient(168deg,#e1fbff,#a8e6ff 52%,#91caff);
+ --line:#b4ddff23;--ice:#8ae6fa;--deep:#091529;
+ scrollbar-color:#486683 #091529;
+}
+.winter .panel{
+ isolation:isolate; background:radial-gradient(ellipse at 92% -12%,#15385a 0,transparent 65%),linear-gradient(155deg,#102641 0,#0a192f 53%,#071325 100%);
+ border-color:#b1d4fd44;box-shadow:inset 0 1px 0 #b7e9ff24,inset 0 -1px 0 #87c8ff10;
+}
+.winter .panel:before{background:linear-gradient(135deg,#e8fbffa6,transparent 21%,transparent 73%,#82cbff50)}
+.winter .winterSky{
+ display:block;position:absolute;z-index:-1;inset:0 0 auto;height:154px;overflow:hidden;pointer-events:none;
+ background:linear-gradient(90deg,#08182eee,#0b2138b5),var(--lodge) center 32%/cover no-repeat;
+ mask-image:linear-gradient(#000 0%,#000c 36%,transparent 100%);
+}
+.winter .winterSky:before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,#06162e63,transparent 60%)}
+.winter .flurry{position:absolute;inset:0;opacity:.50;mask-image:linear-gradient(95deg,#0004,#000b 65%,#000)}
+.snowfall .flurry:before,.snowfall .flurry:after{
+ content:'';position:absolute;inset:-232px -26px 0;pointer-events:none;
+ background:var(--snow-far) center top/460px 232px repeat;animation:winter-drift 13s linear infinite;
+}
+.snowfall .flurry:after{background-image:var(--snow-near);animation-duration:7.6s;animation-delay:-3s;opacity:.9}
+@keyframes winter-drift{
+ 0%{transform:translate3d(0,0,0)}
+ 25%{transform:translate3d(8px,58px,0)}
+ 50%{transform:translate3d(2px,116px,0)}
+ 75%{transform:translate3d(-7px,174px,0)}
+ 100%{transform:translate3d(0,232px,0)}
+}
+.popupHidden .flurry:before,.popupHidden .flurry:after{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){
+ .snowfall .flurry:before,.snowfall .flurry:after{animation:none}
+}
+.winter .pilotPage .winterSky,.winter[data-page=settings] .winterSky{
+ height:213px;
+ background-image:linear-gradient(90deg,#051327ad 0%,#04132664 38%,transparent 70%),var(--lodge);
+ background-position:center,center bottom;background-size:100% 100%,100% auto;
+ background-color:#031327;mask-image:linear-gradient(#000 0%,#000 74%,transparent 100%);
+}
+.winter .pilotPage .winterSky:before,.winter[data-page=settings] .winterSky:before{
+ background:linear-gradient(180deg,#041329 0,#041329b0 16%,transparent 35%,transparent 80%,#0b1c3360);
+}
+.winter .pilotPage .flurry,.winter[data-page=settings] .flurry{opacity:1;mask-image:linear-gradient(180deg,#0004,#000 35%,#000c 85%,transparent)}
+.winter :is(.pilotPage,.mini) {font-variant-numeric:tabular-nums}
+.winter header{color:#f6faff;letter-spacing:-.35px}
+.winter .routeMark{color:#a4ecff;filter:drop-shadow(0 1px 6px #52d3ff47)}
+.winter header .link{color:#deedff;font-size:12.5px;border-radius:8px;padding:6px 8px}
+.winter header .close{color:#b6cfe4}
+.winter button:focus-visible,.winter select:focus-visible,.winter input:focus-visible{outline-color:var(--ice)}
+.winter button:hover,.winter select:hover{background-color:#82c9ff18}
+.winter :is(.surface,.steps,.field){border-color:var(--edge)}
+.winter :is(.surface,.steps){background:linear-gradient(145deg,#17304ac9,#102137c9);box-shadow:inset 0 1px 1px #b3e5ff0b}
+.winter .field{background-color:#04132666}
+.winter input::placeholder{color:#96adc4}
+.winter select option{background-color:#0c1b30;color:#e2f3ff}
+.winter .row+.row,.winter .route+.route,.winter .lootControl+.lootControl,.winter .priceItem+.priceItem,.winter .steps>div+div{border-top-color:var(--line)}
+.winter .link{color:var(--accent)}
+.winter .foot{color:#a6bdd6}
+.winter .foot button{color:#d0eaff}
+.winter .foot button[data-act=settings]{gap:6px}
+.winter :is(.info,.startnote,.vNote,.val,.guide p,.runNote,.lootLegend,.mini .tracker){color:#b9cfe4}
+.winter :is(.name svg,.row>svg,.steps svg,.sub svg,.guide svg,.weatherRow svg){color:#98deff}
+.winter .pill,.winter .vTile,.winter .vLook,.winter .quickTimes button{
+ border-color:var(--edge);background:linear-gradient(175deg,#b3dbff20,#a3ceff0d);box-shadow:inset 0 1px #d1f3ff0a;
+}
+.winter :is(.vTile,.vLook)[aria-pressed=true]{border-color:var(--ice);box-shadow:0 0 0 1px var(--ice);background:#234361}
+.winter .primary{
+ color:var(--ink);background:var(--white);border-color:#c1efff;
+ box-shadow:0 3px 19px #5abaff20,inset 0 1px 0 #fff9;
+}
+.winter .primary:hover{filter:brightness(1.07)}
+.winter .primary kbd{color:#113050;background:#0e48651a;border-color:#0e486530}
+.winter .dot{box-shadow:inset 0 0 0 2.5px #17304a}
+.winter .primary .dot{box-shadow:inset 0 0 0 2.5px #bdefff}
+.winter kbd{background:#84c4ff12;color:#d9efff;border-color:var(--line)}
+.winter .switch{background:#536b848a}
+.winter .switch:before{background:#e7faff}
+.winter .switch[aria-checked=true]{background:var(--white)}
+.winter .switch[aria-checked=true]:before{background:#113552}
+.winter .segments,.winter .tables{background:#03102399;border-color:#9bcbff35}
+.winter :is(.segments,.tables) button{color:#aac3dd}
+.winter :is(.segments,.tables) button[aria-pressed=true]{
+ color:#e8f9ff;background:linear-gradient(155deg,#295174,#1d3c59);box-shadow:inset 0 0 0 1px #87dfff52,inset 0 1px 0 #deefff36,0 1px 5px #02091960;
+}
+.winter .priceLabel{background:#172e46;color:#d7eeff}
+.winter .priceSize,.winter .priceItem svg:not(.lootMark){color:#aec5df}
+.winter :is(.priceList,.step-list,.vGrid){scrollbar-color:#486683 transparent}
+.winter :is(.notice,.interrupted){background:#142e49;border-color:#9bd8ff46;color:#eff9ff}
+.winter .visuals{--muted:#acc6df;--hair:var(--line)}
+.winter .visualOn:before{background:#8df4f0;box-shadow:0 0 6px #5fece9aa}
+.winter .worthPlot{color:#9cefff}
+.winter .progressStops .complete{color:#072133;background:#9ee8f7}
+.winter .progressStops .current{border-color:#9be7fa;box-shadow:0 0 0 2px #54c4ff32}
+.winter .filling progress::-webkit-progress-value{background:#7cedfa}
+.winter .mini{background:linear-gradient(123deg,#122d4b,#071224 74%,#0c2039)}
+.winter .mini .clock{color:#b0edff}
+.winter .pilotPage{padding-bottom:17px;background:linear-gradient(165deg,#102844,#0c1d34 50%,#081629)}
+.winter .pilotPage .summary{
+ display:flex;flex-direction:column;justify-content:center;align-items:flex-start;
+ min-height:151px;gap:12px;margin:0 0 3px;padding:12px 0 6px;
+}
+.winter .pilotPage .summary>div{max-width:64%;text-shadow:0 2px 8px #020b1e}
+.winter .pilotPage .summary em{display:none}
+.winter .pilotPage .name{
+ font:700 29px/1.18 "Segoe UI Variable Display","Segoe UI",sans-serif;
+ letter-spacing:-1px;text-shadow:0 2px 12px #021229a8;margin-bottom:5px;
+}
+.winter .pilotPage .summary .sub{color:#cbe2f6;display:flex;align-items:center;gap:8px}
+.winter .pilotPage .summary .pill{
+ font-size:12px;border-radius:10px;gap:7px;height:31px;padding:0 12px;color:#def3ff;
+ background:#102844b3;border:1px solid #adddff5e;backdrop-filter:blur(10px);
+}
+.winter .pilotPage .summary .pill svg{color:#a5ebff}
+.winter .pilotPage .guide{padding:12px 0 17px;border:0;gap:12px}
+.winter .guide svg{width:34px;height:34px}
+.winter .pilotPage .guide p{margin-bottom:0}
+.winter .runMode{border-radius:13px;padding:4px;margin:0}
+.winter .runMode button{font-size:13.5px}
+.winter .runMode button[aria-pressed=true]{color:#d7f8ff}
+.winter .pilotPage .primary{height:46px;border-radius:13px;gap:10px}
+.winter .pilotPage .foot{margin-top:15px}
+.winter .pilotPage .runNote{font-size:12.5px}
+.winter .pilotPage .actions{margin-top:23px}
+.winter .pilotPage [data-act=farm]::after{
+ content:"";position:absolute;inset:-16px -4px auto;height:26px;pointer-events:none;
+ background:url("data:image/svg+xml;base64,/*CAP*/") center/100% 100% no-repeat;
+ filter:drop-shadow(0 1px 1px #185a8d38);
+}
+.winter .weatherSettings{width:54%;min-width:185px;margin:35px 0 44px}
+.winter .weatherSettings .segments{background:#081728ab;backdrop-filter:blur(10px)}
+.winter .weatherRow{color:#e4f4ff;text-shadow:0 1px 4px #001431}
+.winter .weatherSettings+.inline{margin-top:0}
+.winter[data-page=settings] .surface{margin-top:12px}
+.winter[data-page=settings] .row{min-height:42px}
+.winter[data-page=settings] .actions{margin-top:14px}
+@media(max-width:380px){
+ .winter header{gap:5px}
+ .winter header .link{font-size:12px;padding:5px}
+ .winter .pilotPage .summary{min-height:137px}
+ .winter .pilotPage .winterSky{height:196px}
+ .winter .pilotPage .name{font-size:26px}
+}

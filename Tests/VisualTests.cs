@@ -103,5 +103,14 @@ internal static class VisualTests
             "overlay repositions on resize");
         cross.Hide();
         check(!IsWindowVisible(cross.Handle),"overlay hidden on deactivation");
+        using var prices=new PriceOverlay();
+        var tag=new StackTag(new(40,70,74,74),10,PriceBook.Default.Items[0]);
+        prices.Display([tag],bounds.Location);
+        check(IsWindowVisible(prices.Handle)&&GetWindowRect(prices.Handle,out var labels)&&
+            labels.Location==new Point(bounds.Left+40,bounds.Top+70)&&labels.Width-labels.X==74&&labels.Height-labels.Y==74&&
+            (GetWindowLongW(prices.Handle,-20)&0x80800a0)==0x80800a0&&Input.GetForegroundWindow()==before,
+            "stack labels occupy projected slots without taking clicks or focus");
+        prices.Display([],bounds.Location);
+        check(!IsWindowVisible(prices.Handle),"empty inventory removes the price overlay");
     }
 }

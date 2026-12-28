@@ -2,6 +2,8 @@
 
 RobAFK is a Windows x64 popup for ROB RUN. It includes a six-table farming macro with visual harvest checks, automatic deposits, a return walk and an optional overnight timer.
 
+The [Aurora Lodge website](Website/index.html) includes a feature tour, a six-table farming demo and a quick start guide. Run [BuildWebsite.ps1](BuildWebsite.ps1) from PowerShell to prepare a standalone site with the matching Windows download.
+
 ## Download and start
 
 1. **[Download RobAFK.exe for Windows x64](https://github.com/Snickers-Bar74/RobAFK/releases/latest/download/RobAFK.exe)** or [read the release notes](https://github.com/Snickers-Bar74/RobAFK/releases/latest). If upgrading, exit the old copy from the tray before replacing the EXE. Keep your existing settings and routes in `%LOCALAPPDATA%\RobAFK`.
@@ -18,6 +20,62 @@ RobAFK scales the game view to the saved reference size and converts inventory t
 Fresh runs check the starting corner first. If the view differs on another PC, RobAFK can save a stable match using the wall and compass. If it cannot confirm the view, face the starting wall near **208°** in the built-in room and choose **Use this corner & start**. **Options → Reset corner** clears the saved view on this PC.
 
 Opening the executable again brings back the existing popup. The × hides it. Right-click the tray icon to exit. Drag the top bar to move it.
+
+## Winter theme
+
+Winter is on by default. Open **Settings** to preview **Classic** or **Winter**, then choose **Save settings**. Turn off **Falling snow** to keep the mountain scene and the snow cap on the farming button without the flakes. The back arrow discards the preview.
+
+The snow stays inside the popup and pauses while it's hidden. With reduced motion enabled in Windows, the flakes stay still. The compact run view and calibration images stay clear of snow.
+
+## Net worth
+
+Open **Net worth** from Autopilot or Macros. Choose **Enable auto-scan**, return to ROB RUN and open your **Large Nightstand**. Keep both dollar amounts visible and still for a second. Scanning also works during farming and while the popup is hidden. Use **Add snapshot** to enter the two amounts yourself if the headings or digits are hard to read.
+
+The total covers your Bag and **one Large Nightstand**. Always use the same nightstand. Identical containers share a heading, so opening a second one replaces the storage balance. Other storage, cash and equipment are not added separately. The timestamp shows when the displayed values were recorded. Opening just your Bag leaves the last pair in place.
+
+Auto-scan starts off. It reads a narrow strip of the focused game window locally and requires matching readings of both totals. It saves no screenshots. Check the numbers against the game, especially after changing HUD scale. Transfers with an unchanged total update the breakdown in place. The chart shows successive changes in order, with the difference measured from the first retained total.
+
+**History** keeps up to 250 changes in `%LOCALAPPDATA%\RobAFK\net-worth.json`. **Clear history** asks for confirmation and turns scanning off. Switching off Auto-scan alone keeps your history.
+
+![Net worth with example manual entries](docs/net-worth.png)
+
+## Stack prices
+
+In **Net worth**, switch on **Stack prices**, hide the popup and open your Bag in ROB RUN. This works independently of Auto-scan. The overlay places each stack's estimated value above its icon, leaving the quantity and mouse input alone. Use windowed or borderless mode. The overlay hides when the inventory closes, the game loses focus or a macro, recording or calibration runs.
+
+Open a box, safe, nightstand or vehicle trunk beside your Bag. Prices, collection bookmarks and high-value outlines also appear on recognized items in the left-hand six-column grid. RobAFK looks for the English **Bag** heading and the left grid's dividers, so the container can have a different title. Scroll to bring an entire item into view and move the cursor away if a tooltip covers it. Other layouts may be skipped. Loot detection is read-only and leaves net worth tracking and automatic deposits limited to the Large Nightstand.
+
+Tab and E trigger a faster check for the Bag heading. The overlay still waits for visual confirmation before showing prices. Tab or Escape hides existing labels on the next key check. Mouse clicks and other bindings work through a separate check of the Bag heading that can hide labels while an item scan is still running. RobAFK does not intercept these keys.
+
+![Stack prices on a saved inventory frame](docs/stack-prices.png)
+
+The dollar sign and label border show rarity. White, green, purple, gold and red indicate Common, Uncommon, Epic, Legendary and Exotic by default. Compact labels use K and M only when the shortened amount is exact. For example, $60,000 becomes $60K and $192,160 stays $192,160. Switch on **Full amounts** in **Stack prices** to show every digit. Press **Ctrl + Shift + H** with ROB RUN focused to temporarily hide or show the overlay.
+
+### Collection items
+
+A **cyan bookmark** in the lower left means a recognized item can be used in a collection. These slots also get a cyan outline unless the high-value or Exotic highlight is active. The [ROB RUN 0.7.4 collection list](https://robrun.kulink.app/wiki/collections/) contains 34 collections with 108 distinct item variants. RobAFK checks eligibility by item ID. It cannot see your turn-in progress. An item can qualify even if you still need more copies.
+
+In **Net worth → Stack prices**, choose **All collections** or a specific collection in the catalog filter. Select an item to see every matching collection and required quantity. For example, Alcohol is required in both Basic Collection 1 and Additional Collection 1. Each asks for 10. To change which bookmarks appear in the game, go to **Customize → Highlights → Collection items**. The catalog filter is independent of your in-game choice.
+
+### Customize the overlay
+
+Choose **Customize** to see an offline preview with your own prices. **Apply changes** saves settings on this PC. **Cancel** leaves the saved style in place.
+
+- **Labels** offers Minimal, Compact and Detailed presets. Adjust font size, background opacity and horizontal position. **Per slot** divides the stack total by the number of squares the item occupies, rounded to the nearest dollar. A $29,556 laptop taking two squares displays $14,778/slot.
+- **Highlights** outlines valuable items in gold starting at $50,000 per occupied slot by default. Set a minimum value to hide low-value prices or turn on a pulse for Exotic items. Both thresholds compare the exact value per slot, even when displaying stack totals. Set either threshold to 0 to disable it. Collection bookmarks remain visible below the minimum and when the count is unclear.
+- **Colors** changes each rarity accent independently. Use **Restore rarity colors** to return to the defaults.
+
+[Overlay preview](docs/loot-editor.png) · [Collection filter](docs/collections.png)
+
+Select **Stack prices** to search 512 priced variants by name, category or item ID. Filter by rarity, select an entry and edit its unit price. **Use default** restores that variant. Cash has no fence price. Previously saved overrides and custom items carry over.
+
+The overlay checks both the red slot gradient and the icon for all 23 Exotic entries. Keep the lower corners visible. A cursor or tooltip may hide a price. Calibration references include the [Exotic Lottery Ticket](https://timesaver.gg/blog/rob-run-how-to-make-money-fast) and [BIG EGG #53](https://timesaver.gg/blog/rob-run-cargo-guide). The overlay processes color locally. Net worth and farming still use their original grayscale checks.
+
+The reader expects the standard six-column layout, up to three quantity digits and item sizes from 1×1 to 4×2. It compares compact icon signatures locally. When a capture includes RobAFK’s colour filter, the reader corrects the inventory pixels in its private copy. Close matches, shared icons, obscured quantities, different HUD scales and external colour adjustments may still cause missing or incorrect readings. Keep the popup clear of the Bag and check important prices against the game.
+
+For a new single-slot item, open your Bag, return to the price list and select **Refresh list**. Pick an unpriced icon and enter the name and value of one item. The app keeps up to 64 custom references in `%LOCALAPPDATA%\RobAFK\stack-prices.json`. Unsaved samples stay in memory.
+
+The offline catalog uses ROB RUN 0.7.4 unit fence values from the [ROB RUN Wiki](https://robrun.kulink.app/wiki/items/), cross-checked against [ROB RUN Status](https://robrunstatus.com/items) and [patch notes](https://robrun.kulink.app/wiki/patches/). Weapon estimates use the individual item pages' fence values. Wear, loaded ammunition and buyer bonuses can change the actual payment. ROB RUN and its item art belong to Kefir. The new matching data contains numerical signatures, without the wiki images.
 
 ## Visuals
 

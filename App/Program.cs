@@ -116,7 +116,8 @@ sealed partial class Popup:Form
     internal Popup(EventWaitHandle signal,string folder,IGame game,bool checking=false)
     {
         this.checking=checking;
-        Disposed+=(_,_)=>ReleaseVisuals();
+        stackTimer.Tick+=(_,_)=>StackTick(Now);
+        Disposed+=(_,_)=>{stackTimer.Dispose();priceOverlay?.Dispose();ReleaseVisuals();};
         tripFile=Path.Combine(folder,"last-trip.log");
         if(checking||game is not RobRun)Opacity=0;
         storage=new(folder);
@@ -126,6 +127,10 @@ sealed partial class Popup:Form
         this.signal=signal;
         lib=storage.Load();
         LoadVisuals(folder);
+        worthFile=Path.Combine(folder,"net-worth.json");
+        LoadWorth();
+        pricesFile=Path.Combine(folder,"stack-prices.json");
+        LoadPrices();
         Text="RobAFK";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         FormBorderStyle=FormBorderStyle.None;
         StartPosition=FormStartPosition.Manual;
@@ -142,6 +147,7 @@ sealed partial class Popup:Form
         menu.Items.Add("Exit",null,(_,_)=>{quitting=true;Close();});
         tray.Text=Text;tray.Icon=Icon;tray.ContextMenuStrip=menu;tray.Visible=!checking&&game is RobRun;
         tray.MouseClick+=(_,e)=>{if(e.Button==MouseButtons.Left)Toggle();};
+        VisibleChanged+=(_,_)=>{if(ready&&!quitting)Post(new{type="visibility",visible=Visible});};
         Shown+=async (_,_)=>{
             try
             {
@@ -159,8 +165,15 @@ sealed partial class Popup:Form
                 core.NewWindowRequested+=(_,e)=>e.Handled=true;
                 core.WebMessageReceived+=(_,e)=>OnMessage(e.WebMessageAsJson);
                 core.ProcessFailed+=(_,_)=>{Stop();MessageBox.Show("Please reopen RobAFK. The interface stopped responding.","RobAFK");quitting=true;Close();};
-                core.NavigateToString(Resource("Popup.html").Replace("/*VISUALS_CSS*/",Resource("Visuals.css"))
-                    .Replace("/*APP_JS*/",Resource("Popup.js").Replace("/*VISUALS_JS*/",Resource("Visuals.js"))));
+                using var winter=Assembly.GetExecutingAssembly().GetManifestResourceStream("RobAFK.Winter.jpg")!;
+                byte[] background=new byte[checked((int)winter.Length)];
+                winter.ReadExactly(background);
+                var styles=Resource("Visuals.css")+Resource("NetWorth.css")+Resource("StackPrices.css")+
+                    Resource("Winter.css").Replace("/*SCENE*/",Convert.ToBase64String(background))
+                        .Replace("/*CAP*/",Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(Resource("Snowcap.svg"))));
+                var script=Resource("Popup.js").Replace("/*WORTH_JS*/",Resource("NetWorth.js")+Resource("StackPrices.js"))
+                    .Replace("/*VISUALS_JS*/",Resource("Visuals.js")).Replace("/*WINTER_JS*/",Resource("Winter.js"));
+                core.NavigateToString(Resource("Popup.html").Replace("/*VISUALS_CSS*/",styles).Replace("/*APP_JS*/",script));
             }catch(Exception e){if(!checking)MessageBox.Show(e.Message,"RobAFK could not open");quitting=true;Close();}
         };
         timer.Tick+=(_,_)=>{try{Poll();}catch(Exception ex){Stop();Error(ex.Message);}};
@@ -261,7 +274,7 @@ sealed partial class Popup:Form
                     if(ready)return;
                     ready=true;
                     var version=typeof(Popup).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0];
-                    Post(new{type="init",version,visuals,visualWarning,library=lib,keys=Input.All,jumps=Input.Keys.Keys,refs=References(),rooms=rooms.All(),selected=rooms.SavedSelection});
+                    Post(new{type="init",version,sets=LootCollections.Sets,prices,unpriced,pricesWarning,worth,worthWarning,visuals,visualWarning,library=lib,keys=Input.All,jumps=Input.Keys.Keys,refs=References(),rooms=rooms.All(),selected=rooms.SavedSelection});
                     if(!checking)
                     {
                         BindIdle();timer.Start();
@@ -277,6 +290,8 @@ sealed partial class Popup:Form
                 case "drag":
                     if(Busy){manualPosition=true;restoreCorner=null;}
                     ReleaseCapture();SendMessage(Handle,0xA1,2,0);break;
+                case "prices" when !Busy:ChangePrices(msg);break;
+                case "worth" when !Busy:WorthAction(msg);break;
                 case "visualScene" when !Busy:
                     using(var image=typeof(Popup).Assembly.GetManifestResourceStream("RobAFK.VisualScene.jpg")!)
                     {
@@ -339,6 +354,8 @@ sealed partial class Popup:Form
         if(signal.WaitOne(0))Reveal();
         VisualTick();
         long now=Now;
+        WorthTick(now);
+        if(!stackTimer.Enabled)StackTick(now);
         if(request!=null){CalibrationTick(now);return;}
         if(pending is { } r)
         {
@@ -551,7 +568,7 @@ sealed partial class Popup:Form
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         if(!quitting && e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Hide();return;}
-        quitting=true;timer.Stop();
+        quitting=true;stackTimer.Stop();timer.Stop();
         ReleaseVisuals();
         StayAwake(false);
         if(capture!=null){game.Record(0,null);capture=null;}

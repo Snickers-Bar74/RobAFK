@@ -139,11 +139,12 @@ static class Test
         FarmingSimulation.Run(Assert);
         SmartTests.Run(Assert);
         VisualTests.Run(dir,Assert);
-        if(!args.Contains("--window"))return 0;
+        bool popupOnly=args.Contains("--popup-only");
+        if(!popupOnly&&!args.Contains("--window"))return 0;
         Environment.SetEnvironmentVariable("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
             "--disable-gpu --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling");
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2); Application.EnableVisualStyles();
-        VisualTests.Overlay(Assert);
+        if(!popupOnly)VisualTests.Overlay(Assert);
         using var signal=new AutoResetEvent(false);
         var game=new SimulatedGame();
         using var app=new Popup(signal,dir,game);
@@ -166,7 +167,7 @@ static class Test
                 throw new Exception("Timeout "+test+" "+(w.CoreWebView2!=null?await Eval("document.body.innerText"):"no webview"));
             }
             async Task Snap(string name){
-                if(args.Contains("--no-previews"))return;
+                if(popupOnly||args.Contains("--no-previews"))return;
                 using var image=File.Create(Path.Combine(dir,name+".png"));
                 await w.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,image)
                     .WaitAsync(TimeSpan.FromSeconds(10));

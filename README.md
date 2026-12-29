@@ -272,4 +272,9 @@ dotnet run --project Tests -c Release -- --window
 .\Release\RobAFK.exe --check
 ```
 
+For a quiet native check, use `dotnet run --project Tests -c Release -- --popup-only`.
+This exercises the hidden WebView2 popup with a temporary profile and simulated
+game input. It skips the visible overlay checks and preview captures. Run
+`--window` separately when checking desktop overlays.
+
 The built-in test replays growing and ripe tables using synthetic frames, embedded references and a temporary profile. The window test uses simulated game input, a hidden popup with software rendering, and its own temporary library. Add `--no-previews` to skip capturing the test popup. The packaged check exits with code 0 once the embedded popup initializes. It does not start a macro.

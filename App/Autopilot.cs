@@ -8,7 +8,15 @@ internal record PilotProgress(int Tables,int Collected,int Growing,int Active,bo
 // landmark and a usable prompt must agree before an interaction is allowed.
 internal sealed class Autopilot:ICycle
 {
-    enum State { Locate,Walk,Align,Probe,Harvest,Interact,ReturnAnchor,LeaveStorage,OpenBag,InspectBag,CloseBag,WaitClose,Detour,DetourCheck,CornerTurn,CornerCheck,CornerStep,Done }
+    enum State { Locate,Walk,Align,Probe,Harvest,Interact,ReturnAnchor,LeaveStorage,OpenBag,InspectBag,CloseBag,WaitClose,Detour,DetourCheck,CornerTurn,CornerCheck,CornerStep,Look,Done }
+    // Losing the way may turn the camera to find it again. Two tries without
+    // a harvest or a deposit in between, and six in one pass, then pause.
+    const int maxLooks=2,maxPassLooks=6;
+    LookAround? look;
+    int looks,passLooks;
+    bool placed,lostAtStart,lostStorage,lostSetStart;
+    string lostWhy="";
+    readonly HashSet<RouteLocator.Spot> misleading=[];
     readonly ReturnObstacle? obstacle;
     readonly CornerApproach? corner;
     int turnLeft,cornerVotes;
@@ -91,6 +99,7 @@ internal sealed class Autopilot:ICycle
         State.Locate when locator.Ambiguous=>"Finding you · Hold still",
         State.Detour or State.DetourCheck=>"Walking past the planter",
         State.CornerTurn or State.CornerCheck or State.CornerStep=>"Lining up with the starting corner",
+        State.Look=>"Looking around · "+(lostAtStart?"Start":route.Label(index)),
         State.Locate=>"Finding position",State.Probe=>"Repositioning",State.Walk=>route.Label(index)+" · navigating",
         State.Harvest=>$"Table {index+1} · {sample?.Detail??"Checking harvest"}",
         State.Align when locator.Confirming=>"Recovering position",
@@ -137,6 +146,7 @@ internal sealed class Autopilot:ICycle
         held.Clear();Problem="";Partial=false;interaction=null;wrap=false;candidate=-2;freeSlots=-1;
         started=true;growing=repositions=rejoined=0;checkBeforeHarvest=missedStorage=followedPath=false;entry=null;
         index=detours=cameraTries=0;requireDeposit=false;rush=receipt is {Empty:false};
+        look=null;looks=passLooks=0;misleading.Clear();
         Enter(State.Locate,now);
     }
     public void CancelSample(){observer.Reset();locator.Reset();sample?.Dispose();sample=null;}
@@ -175,7 +185,7 @@ internal sealed class Autopilot:ICycle
         if(now-since>=1500)
         {
             canSetStart=true;
-            Fail("The corner looks different on this PC.");
+            Lost("The corner looks different on this PC.",now);
         }
     }
     bool FamiliarCorner(Mat frame,Alignment home)=>corner!=null&&home.Votes>=2&&
@@ -242,11 +252,61 @@ internal sealed class Autopilot:ICycle
     void Fail(string why)
     {
         CancelSample();
-        string prefix=(state==State.Locate?"Start":route.Label(index))+" · ";
+        string prefix=(state==State.Locate||state==State.Look&&lostAtStart?"Start":route.Label(index))+" · ";
         Problem=why.StartsWith(prefix,StringComparison.Ordinal)?why:prefix+why;
         Failed++;
         if(route.Smart?.Screenshot==true)
             try{Problem+=" Saved "+eyes.Failure();}catch{}
+    }
+    // Only for not knowing where we are. Anything that could leave a harvest or
+    // a transfer half done, a menu, a notice or a lost window still pauses.
+    void Lost(string why,long now)
+    {
+        if(!options.Recover||!placed||!locator.Available||pendingTable!=0||receipt!=null||sample!=null||
+           looks>=maxLooks||passLooks>=maxPassLooks){Fail(why);return;}
+        Release();
+        // The last place it aimed at did not hold up, so try the others.
+        if(state==State.Locate&&look?.Target is {} wrong)misleading.Add(wrong);
+        looks++;passLooks++;lostWhy=why;
+        lostAtStart=state==State.Locate;lostSetStart=canSetStart;canSetStart=false;
+        lostStorage=!lostAtStart&&AtStorage&&!Skip;
+        if(route.Smart?.Screenshot==true)try{eyes.Failure();}catch{}
+        interaction=null;returnAnchor=null;probe=null;
+        var view=eyes.Snapshot();
+        bool loaded=deposit&&carrying;
+        look=new(locator.Landmarks.Where(p=>!misleading.Contains(p)).ToArray(),
+            route.Deposit&&eyes.Has("furniture")?eyes.Template("furniture"):null,lostStorage,lostStorage||looks>1,
+            frame=>Gameplay(frame)&&(!eyes.Has("bagTitle")||!Vision.Find(frame,eyes.Template("bagTitle") with{Margin=800}).Found),
+            frame=>Recognised(frame,view,loaded),Command);
+        Enter(State.Look,now);look.Start(now);
+    }
+    // Runs on the search thread: read only the snapshot and the saved room.
+    bool Recognised(Mat frame,LiveVision view,bool loaded)
+    {
+        if(loaded&&view.Check(frame,"container").Found)return true;
+        var prompt=view.Check(frame,"harvest");
+        if(prompt.SelectionBlocked||!prompt.Found&&!prompt.Dim)return false;
+        using var thumb=Landmark.Thumbnail(frame);
+        return ClearTable(thumb,view.SelectedTable(frame,prompt))!=null;
+    }
+    int Look(long now)
+    {
+        int delay=look!.Tick(now,eyes.Frame);
+        if(look.Error.Length!=0)Fail(look.Error);
+        else if(look.Exhausted)
+        {
+            canSetStart=lostSetStart;Fail(lostWhy);
+        }
+        else if(look.Found)
+        {
+            // Aiming proves nothing. Start again from the usual checks.
+            learning=checkingCorner=false;
+            candidate=-2;cameraTries=retries=replays=repositions=rejoined=0;
+            detoured=cornerTried=false;cornerVotes=obstacleVotes=0;
+            if(lostStorage&&look.AtCabinet)Enter(State.Align,now,100);
+            else Enter(State.Locate,now,100);
+        }
+        return delay;
     }
     bool Gameplay(Mat f)=>eyes.Check(f,"hud").Found&&
         (!eyes.Has("inventory")||!eyes.Check(f,"inventory").Found);
@@ -288,7 +348,7 @@ internal sealed class Autopilot:ICycle
     void Probe(long now,bool stuck=false)
     {
         Release();
-        if(!options.Recover||retries>=5){Fail("Couldn't confirm the target. Check the route.");return;}
+        if(!options.Recover||retries>=5){Lost("Couldn't confirm the target. Check the route.",now);return;}
         probe=stuck?"S":new[]{"W","A","D","S","W"}[retries];
         probeLength=stuck?170:retries==4?145:75;
         retries++;
@@ -396,7 +456,7 @@ internal sealed class Autopilot:ICycle
             {
                 if(++confirmed>=2)Next(now);
             }
-            else if(now-since>2300)Fail("Return did not match the starting landmark.");
+            else if(now-since>2300)Lost("Return did not match the starting landmark.",now);
             else confirmed=0;
             return;
         }
@@ -437,7 +497,7 @@ internal sealed class Autopilot:ICycle
                     }
                 }
                 else otherVotes=0;
-                if(++ambiguous>=9||now-since>3200)Fail("Table location unclear. Face a distinctive room landmark.");
+                if(++ambiguous>=9||now-since>3200)Lost("Table location unclear. Face a distinctive room landmark.",now);
                 return;
             }
             // A ready table reached during the recorded walk may look quite
@@ -522,6 +582,7 @@ internal sealed class Autopilot:ICycle
     }
     void ConfirmGameplay()
     {
+        placed=true;
         if(receipt?.Empty==true)
         {
             // The last verified stack is gone and gameplay is visible.
@@ -532,6 +593,15 @@ internal sealed class Autopilot:ICycle
             // Ordinary resume leaves the unconfirmed table eligible for recheck.
             pendingTable=0;Mark();
         }
+    }
+    (int Index,Alignment View)? ClearTable(Mat thumb,bool selected)
+    {
+        var scores=Enumerable.Range(0,route.Tables)
+            .Select(n=>(Index:n,View:TableView(thumb,n,selected)))
+            .Where(x=>x.View.Reliable).OrderByDescending(x=>x.View.Score).ToArray();
+        return scores.Length>0&&(scores[0].View.Score>=.37&&
+            (scores.Length==1||scores[0].View.Score-scores[1].View.Score>.065)||
+            selected&&ApproachConfirms(thumb,scores[0].Index,scores[0].View,scores[1..]))?scores[0]:null;
     }
     // Require three stable views and a clear lead over the next best match.
     void Locate(Mat frame,Mat thumb,long now)
@@ -546,14 +616,8 @@ internal sealed class Autopilot:ICycle
         {
             locator.Reset();
             bool selected=eyes.SelectedTable(frame,prompt);
-            var scores=Enumerable.Range(0,route.Tables)
-                .Select(n=>(Index:n,View:TableView(thumb,n,selected)))
-                .Where(x=>x.View.Reliable).OrderByDescending(x=>x.View.Score).ToArray();
-            if(scores.Length>0&&(scores[0].View.Score>=.37&&
-               (scores.Length==1||scores[0].View.Score-scores[1].View.Score>.065)||
-               selected&&ApproachConfirms(thumb,scores[0].Index,scores[0].View,scores[1..])))
+            if(ClearTable(thumb,selected) is {} best)
             {
-                var best=scores[0];
                 if(best.View.Aligned)match=best.Index;
                 else if(best.View.Score>=.45&&options.Recover&&cameraTries<4&&now-since<4600)
                 {
@@ -614,13 +678,13 @@ internal sealed class Autopilot:ICycle
         if(now-since>=5000)
         {
             canSetStart=mask==0&&!carrying&&receipt==null&&pendingTable==0&&NoPrompt(frame);
-            Fail(locator.Ambiguous?"Two different route positions still match.":prompt.Found||prompt.Dim?
-                "Harvest is visible but the table is unclear. Try a different table.":"Could not identify the starting view.");
+            Lost(locator.Ambiguous?"Two different route positions still match.":prompt.Found||prompt.Dim?
+                "Harvest is visible but the table is unclear. Try a different table.":"Could not identify the starting view.",now);
         }
     }
     void AtStartingCorner(long now)
     {
-        checkingCorner=false;
+        checkingCorner=false;placed=true;
         locator.Reset();
         if(mask==all&&(!deposit||!carrying)){index=paths.Length-1;Next(now);return;}
         index=0;Walk(now);
@@ -675,7 +739,7 @@ internal sealed class Autopilot:ICycle
                     lastScene=result.Scene;lastFrameAt=result.Taken;
                     if(staticFrames>=4)
                     {
-                        if(!options.Recover||replays>=2){Release();Fail("Movement appears blocked.");return false;}
+                        if(!options.Recover||replays>=2){Release();Lost("Movement appears blocked.",now);return false;}
                         replays++;staticFrames=0;Probe(now,true);probeLength=-probeLength;return false;
                     }
                 }
@@ -741,14 +805,18 @@ internal sealed class Autopilot:ICycle
         if(interaction.Problem.Length>0)
         {
             Release();
-            Fail(interaction.Problem);return;
+            if(!interaction.Done&&interaction.Transferred==0&&StorageSearch.Lost(interaction.Problem))Lost(interaction.Problem,now);
+            else Fail(interaction.Problem);
+            return;
         }
         if(!interaction.Done)return;
         receipt=null;carrying=false;freeSlots=-1;Mark();
+        looks=0;misleading.Clear();
         cameraTries=0;Enter(State.LeaveStorage,now,220);
     }
     void Harvested(long now)
     {
+        looks=0;misleading.Clear();
         pendingTable=0;Passed++;mask|=1<<index;growing&=~(1<<index);carrying=true;Mark();
         // Reserve up to one new slot per bush. A previous capacity check
         // can cover multiple tables, avoiding unnecessary inventory toggles.
@@ -827,10 +895,14 @@ internal sealed class Autopilot:ICycle
                 AfterInteraction(now);
                 return sleep;
             }
+            if(state==State.Look)return Look(now);
             if(state==State.ReturnAnchor)
             {
                 int delay=returnAnchor!.Tick(now);
-                if(returnAnchor.Error!=null)Fail(returnAnchor.Error);
+                if(returnAnchor.Error is {} error)
+                {
+                    if(StorageSearch.Lost(error))Lost(error,now);else Fail(error);
+                }
                 else if(returnAnchor.Found)Next(now);
                 return delay;
             }
@@ -868,7 +940,7 @@ internal sealed class Autopilot:ICycle
                     {
                         if(!Gameplay(frame)||eyes.Check(frame,"harvest") is {Found:true} or {Dim:true}||
                             detourStep==0&&!obstacle!.Matches(frame))
-                        {Fail("Return path changed.");break;}
+                        {Lost("Return path changed.",now);break;}
                         using var small=Landmark.Thumbnail(frame);
                         if(Home(small).Aligned){Enter(State.Align,now,200);break;}
                         var (key,ms)=detourStep switch{0=>("D",220),1=>("W",500),_=>("A",200)};

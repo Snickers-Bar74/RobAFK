@@ -8,6 +8,11 @@ namespace RobAFK;
 internal sealed class StorageSearch(LiveVision eyes,Action<Stroke> send,int retries)
 {
     internal readonly record struct Target(double Score,int X,int Y,double Scale);
+    // The search ends before E is pressed, so these two only mean lost.
+    const string timedOut="Storage search timed out. Line up at the nightstand.",
+        notFound="No confirmed Open prompt. Check your nightstand position or recalibrate Container prompt.";
+    internal static bool Lost(string error)=>error.EndsWith(timedOut,StringComparison.Ordinal)||
+        error.EndsWith(notFound,StringComparison.Ordinal);
     readonly int budget=Math.Clamp(retries*4,0,24);
     int attempts,stable,turns,scanIndex,forwardSteps;
     Target? candidate,lastTurn;
@@ -99,7 +104,7 @@ internal sealed class StorageSearch(LiveVision eyes,Action<Stroke> send,int retr
             return 10;
         }
         if(now<next)return 10;
-        if(now-began>12500){Error="Storage search timed out. Line up at the nightstand.";return 20;}
+        if(now-began>12500){Error=timedOut;return 20;}
         long captureStart=Stopwatch.GetTimestamp();
         using var frame=eyes.Frame();
         if(!eyes.Check(frame,"hud").Found||eyes.Check(frame,"inventory").Found)
@@ -111,7 +116,7 @@ internal sealed class StorageSearch(LiveVision eyes,Action<Stroke> send,int retr
         }
         stable=0;
         if(now-began<440){next=now+80;return 10;}
-        if(attempts>=budget){Error="No confirmed Open prompt. Check your nightstand position or recalibrate Container prompt.";return 20;}
+        if(attempts>=budget){Error=notFound;return 20;}
         Target? view=eyes.Has("furniture")?Locate(frame,eyes.Template("furniture")):null;
         // Compute step duration from the actual command, excluding time spent
         // searching different scales. Never steer from a stale observation.

@@ -113,6 +113,12 @@ static class Test
             try{ReferenceTests.Run(args[1],dir,Assert);return 0;}
             catch(Exception e){Console.WriteLine(e);return 1;}
         }
+        if(args is ["--recovery"]){
+            try{RecoveryTests.Run(dir,Assert);return 0;}
+            catch(Exception ex){Console.Error.WriteLine(ex);return 1;}
+        }
+        if(args is ["--sights",var seen]){FailureReplay.Sights(seen);return 0;}
+        if(args is ["--failures",var profile,..]){FailureReplay.Run(profile,args.ElementAtOrDefault(2));return 0;}
         if(args.Length>=2&&args[0]=="--calibrate"){Calibrate.Check(args[1],args.Contains("--store"));return 0;}
         if(args.Length==2&&args[0]=="--prepare"){Calibrate.Prepare(args[1]);return 0;}
         if(args is ["--worth",var path,var bag,var stored]){

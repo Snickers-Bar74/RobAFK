@@ -228,14 +228,17 @@ static class Test
                 await Eval("$('bagValue').value='-5';$('storageValue').value='1.506.000'");
                 await Click("worth:save");
                 Assert(await Eval("!!document.querySelector('.notice')")=="true","net worth rejects negative amounts");
-                await Eval("$('bagValue').value='548,158'");
+                await Eval("$('bagValue').value='548,158';$('excludedValue').value='2,054,159'");
+                await Click("worth:save");
+                Assert(await Eval("!!$('excludedValue')&&document.body.innerText.includes('combined balance')")=="true","excluded amount cannot exceed the balance");
+                await Eval("$('excludedValue').value='25,000'");
                 await Click("worth:save");
                 await Until("document.body.innerText.includes('$2,054,158')");
-                Assert(await Eval("document.querySelector('.soloPayout').textContent==='$3,081,237'")=="true","solo estimate leaves tracked balances unchanged");
+                Assert(await Eval("document.querySelector('.soloPayout').textContent==='$3,068,737'")=="true","manual solo sale estimate excludes cash from the bonus");
                 foreach(int amount in new[]{606000,610000,599200,675000,700300,698500,780000})
                 {
                     await Click("worth:add");
-                    await Eval($"$('bagValue').value='{amount}'");
+                    await Eval($"$('bagValue').value='{amount}';$('excludedValue').value='25000'");
                     await Click("worth:save");
                 }
                 await Snap("net-worth");

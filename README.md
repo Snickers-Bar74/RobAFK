@@ -33,7 +33,7 @@ Open **Net worth** from Autopilot or Macros. Choose **Enable auto-scan**, return
 
 The total covers your Bag and **one Large Nightstand**. Always use the same nightstand. Identical containers share a heading, so opening a second one replaces the storage balance. Other storage, cash and equipment are not added separately. The timestamp shows when the displayed values were recorded. Opening just your Bag leaves the last pair in place.
 
-Auto-scan starts off. It reads a narrow strip of the focused game window locally and requires matching readings of both totals. It saves no screenshots. Check the numbers against the game, especially after changing HUD scale. Transfers with an unchanged total update the breakdown in place. The chart shows successive changes in order, with the difference measured from the first retained total.
+Auto-scan starts off. It reads a narrow strip of the focused game window locally and requires matching readings of both totals. With solo estimates enabled, it also reads the visible grids when recording a snapshot. It saves no screenshots. Check the numbers against the game, especially after changing HUD scale. Transfers with an unchanged total update the breakdown in place. The chart shows successive changes in order, with the difference measured from the first retained total.
 
 **History** keeps up to 250 changes in `%LOCALAPPDATA%\RobAFK\net-worth.json`. **Clear history** asks for confirmation and turns scanning off. Switching off Auto-scan alone keeps your history.
 
@@ -41,9 +41,9 @@ Auto-scan starts off. It reads a narrow strip of the focused game window locally
 
 ## Stack prices
 
-**Solo +50%** shows the estimated sale payout above each panel using the game's displayed total, including items off screen. If the total is unreadable, **Visible · Solo +50%** uses only recognized, visible stacks with readable quantities. That fallback uses your configured unit prices. RobAFK adds 50% once to each total and rounds to the nearest dollar, with halves rounded up. Actual buyer payouts can vary.
+**Solo +50%** keeps the game's displayed total as the base and adds 50% only to recognized, visible qualifying loot with a catalog price and readable quantity. Cash, armor plates, wearable vests, AFAKs, injectors, painkillers, ammo, grenades and launcher shells keep their base value. Police badges still qualify even though the game groups them with ammo. Off-screen, unidentified and custom items get no bonus. A $35,000 balance with $25,000 of cash and supplies and $10,000 of qualifying loot gives a $40,000 estimate. When the balance is unreadable, **Visible** covers recognized stacks only and uses your configured prices. The estimate rounds half dollars up.
 
-The **Net worth** screen shows a separate solo estimate for the last recorded Bag and Large Nightstand combined. The sale bonus never changes stack prices or recorded balances. Toggle **Stack prices → Customize → Labels → Solo sale total (+50%)** and choose **Apply changes** to control both estimates.
+The **Net worth** screen estimates the combined Bag and Large Nightstand payout. For manual snapshots, enter the total value of cash and excluded supplies already included across both balances. Enter 0 if there are none. A blank field or an older snapshot without a breakdown leaves the estimate off. Auto-scan uses the visible loot when the snapshot was taken. The sale bonus never changes stack prices or recorded balances. Toggle **Stack prices → Customize → Labels → Solo sale total (+50%)** and choose **Apply changes** to control both estimates.
 
 In **Net worth**, switch on **Stack prices**, hide the popup and open your Bag in ROB RUN. This works independently of Auto-scan. The overlay places each stack's estimated value above its icon, leaving the quantity and mouse input alone. Use windowed or borderless mode. The overlay hides when the inventory closes, the game loses focus or a macro, recording or calibration runs.
 

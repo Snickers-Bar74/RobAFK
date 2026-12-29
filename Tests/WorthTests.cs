@@ -55,8 +55,38 @@ internal static class WorthTests
         var pair=new Balances(548158,1506000);
         check(Read(frame)==pair,"both headings and grouped dollar amounts are read together");
         var estimates=StackReader.Read(frame,PriceBook.Default)!.Totals;
-        check(estimates.Length==2&&estimates[0].Payout==2259000&&estimates[1].Payout==822237&&
-            estimates.All(t=>!t.VisibleOnly&&t.Bounds.Bottom<=138),"solo totals use full balances even without visible items");
+        check(estimates.Length==2&&estimates[0].Payout==1506000&&estimates[1].Payout==548158&&
+            estimates.All(t=>!t.VisibleOnly&&t.Bounds.Bottom<=138),"unidentified balances never get a sale bonus");
+        var bag=new BagLocation(Viewport.Options(new(1920,1080),new(1920,1080)).Single(),1116,192);
+        var region=bag.Inventory;
+        using var inventory=new Mat(frame,new Rect(region.X,region.Y,region.Width,region.Height));
+        var loot=PriceBook.Default.Items.Single(i=>i.Key=="bush_drugs_1");
+        string[] excluded=["armor_plate_1","armor_plate_2","afak_1","injector_1","injector_2",
+            "painkiller_1","painkiller_2","rifle_ammo_1","mp_ammo_1","pistol_ammo_1","shotgun_ammo_1",
+            "grenade_launcher_shell_1","flash_grenade_1","vest1_m1","vest5_m1"];
+        check(excluded.All(key=>!SoloTotal.Qualifies(ItemCatalog.Entries.Single(i=>i.Key==key)))&&
+            new[]{"bush_drugs_1","police_badge_1","money_workbench_speedup_1","vial_2"}.All(key=>
+                SoloTotal.Qualifies(ItemCatalog.Entries.Single(i=>i.Key==key))),
+            "armor, healing supplies and ammunition are exempt while trade goods still qualify");
+        var gear=PriceBook.Default.Items.Single(i=>i.Key=="armor_plate_1");
+        var ammo=PriceBook.Default.Items.Single(i=>i.Key=="rifle_ammo_1");
+        var heal=PriceBook.Default.Items.Single(i=>i.Key=="painkiller_1");
+        var money=new ItemRate("local-money","Cash","Uncommon",25000,1,"");
+        var mixed=SoloTotal.Read(inventory,bag,true,[
+            new(new(1116,192,74,74),1,money),
+            new(new(1192,192,74,74),2,loot with{Price=999999}),
+            new(new(1268,192,74,74),5,gear),
+            new(new(1344,192,74,74),60,ammo),
+            new(new(1420,192,74,74),3,heal),
+            new(new(609,192,74,74),1,money),
+            new(new(685,192,74,74),0,loot)]);
+        check(mixed[0].Payout==pair.Nightstand&&mixed[1].Payout==pair.Bag+4000&&
+            SoloTotal.Combined(mixed,pair)==8000,"only known loot earns a bonus, independently per panel");
+        check(SoloTotal.Combined(mixed,new(100,200))==null,"ignore grid scans from a different balance");
+        check(new WorthPoint(DateTimeOffset.Now,pair,false).SoloPayout==null,
+            "older snapshots without a loot breakdown do not assume all loot");
+        check(SoloTotal.Estimate(35000,10000)==40000&&SoloTotal.Estimate(25000,0)==25000,
+            "cash retains face value in mixed and cash-only inventories");
         Cv2.Rectangle(frame,new Rect(1537,155,8,19),Scalar.Black,-1);
         check(Read(frame)==null,"one obscured balance rejects the whole reading");
 

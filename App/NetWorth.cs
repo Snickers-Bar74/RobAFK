@@ -2,7 +2,10 @@ using System.Text.Json;
 
 namespace RobAFK;
 
-internal sealed record WorthPoint(DateTimeOffset At,Balances Values,bool Manual);
+internal sealed record WorthPoint(DateTimeOffset At,Balances Values,bool Manual,long? Eligible=null)
+{
+    public long? SoloPayout=>Eligible is long loot?SoloTotal.Estimate(Values.Total,loot):null;
+}
 internal sealed record WorthHistory(bool Enabled,WorthPoint[] Points)
 {
     public const int Limit=250;
@@ -11,15 +14,15 @@ internal sealed record WorthHistory(bool Enabled,WorthPoint[] Points)
         if(!File.Exists(file))return new(false,[]);
         var state=JsonSerializer.Deserialize<WorthHistory>(File.ReadAllBytes(file),Storage.Json);
         if(state?.Points==null || state.Points.Length>Limit ||
-            state.Points.Any(p=>p?.Values?.Valid()!=true||p.At==default))
+            state.Points.Any(p=>p?.Values?.Valid()!=true||p.At==default||p.Eligible<0||p.Eligible>p.Values.Total))
             throw new InvalidDataException("Invalid history.");
         return state;
     }
 
-    public WorthHistory Record(Balances values,DateTimeOffset at,bool manual)
+    public WorthHistory Record(Balances values,DateTimeOffset at,bool manual,long? eligible=null)
     {
-        if(!values.Valid())throw new ArgumentOutOfRangeException(nameof(values));
-        var point=new WorthPoint(at,values,manual);
+        if(!values.Valid()||eligible<0||eligible>values.Total)throw new ArgumentOutOfRangeException(nameof(values));
+        var point=new WorthPoint(at,values,manual,eligible);
         var last=Points.LastOrDefault();
         // Moving items changes the breakdown, but not the trend.
         if(last?.Values.Total==values.Total)
@@ -85,10 +88,23 @@ sealed partial class Popup
         {
             "toggle"=>worth with{Enabled=msg.GetProperty("enabled").GetBoolean()},
             "clear"=>new WorthHistory(false,[]),
-            "add"=>worth.Record(new(msg.GetProperty("bag").GetInt64(),msg.GetProperty("nightstand").GetInt64()),DateTimeOffset.UtcNow,true),
+            "add"=>ManualSnapshot(msg),
             _=>throw new InvalidDataException("Unknown net worth action.")
         };
         SaveWorth(next);
+    }
+
+    WorthHistory ManualSnapshot(JsonElement msg)
+    {
+        var values=new Balances(msg.GetProperty("bag").GetInt64(),msg.GetProperty("nightstand").GetInt64());
+        long? eligible=null;
+        if(msg.TryGetProperty("excluded",out var field)&&field.ValueKind!=JsonValueKind.Null)
+        {
+            if(!field.TryGetInt64(out long excluded)||excluded<0||excluded>values.Total)
+                throw new InvalidDataException("Excluded value cannot exceed the combined balance.");
+            eligible=values.Total-excluded;
+        }
+        return worth.Record(values,DateTimeOffset.UtcNow,true,eligible);
     }
 
     // Independent of the playback worker. Never select a new input target, send
@@ -110,7 +126,8 @@ sealed partial class Popup
             var result=await Task.Run(()=>{
                 using var strip=GameFrame.Grab(target,WorthReader.Band(bounds.Size));
                 var values=WorthReader.Read(strip,bounds.Size,out var open);
-                return (values,open);
+                var bag=values==null?null:StackReader.Locate(strip,bounds.Size);
+                return (values,open,bag);
             });
             if(quitting||IsDisposed||current!=scan)return;
             if(result.open)nextRead=Now+175;
@@ -118,7 +135,22 @@ sealed partial class Popup
             var at=DateTimeOffset.UtcNow;
             if(worth.Points.LastOrDefault() is {} last && last.Values==result.values &&
                 at-last.At<TimeSpan.FromMinutes(1))return;
-            SaveWorth(worth.Record(result.values!,at,false));
+            long? eligible=null;
+            if(prices.Overlay.Solo&&result.bag is {} bag)
+            {
+                // Only sample the grids when committing a stable balance.
+                var background=priceOverlay?.Background;
+                var effect=displayFilter.Active;
+                eligible=await Task.Run(()=>{
+                    var area=bag.CaptureArea(bag.Inventory);
+                    using var frame=GameFrame.Grab(target,area,color:true);
+                    background?.Restore(frame,area);
+                    var view=StackReader.ReadRegion(frame,bag,PriceBook.Default,effect);
+                    return view==null?null:SoloTotal.Combined(view.Totals,result.values!);
+                });
+                if(quitting||IsDisposed||current!=scan)return;
+            }
+            SaveWorth(worth.Record(result.values!,at,false,eligible));
         }
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException)
         {

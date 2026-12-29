@@ -26,6 +26,8 @@ const worthUI=(()=>{
   const input=(id,label,n)=>'<label>'+label+'<input class="field" id="'+id+'" inputmode="numeric" placeholder="$0" maxlength="16" value="'+(n??'')+'"></label>';
   return panel(chromeBar('Add snapshot')+'<p class="info">Enter the two totals shown together in the open Large Nightstand. Use 0 for an empty balance.</p>'+
    input('bagValue','Bag',last?.values.bag)+input('storageValue','Large Nightstand',last?.values.nightstand)+
+   (priceUI.solo()?input('excludedValue','Value excluded from the solo bonus')+
+    '<p class="info">Add up cash, armor, healing items and ammo in both totals. Enter 0 if none, or leave blank to skip the estimate.</p>':'')+
    actions(btn('back','Cancel'),main('worth:save','Save snapshot')),'worth');
  }
  function page(){
@@ -37,7 +39,8 @@ const worthUI=(()=>{
    (points.length>1?'<div class="sub">'+delta(v.total-points[0].values.total)+' since '+date(points[0].at)+'</div>'+chart(points):
    '<p class="sub">Your first total sets the starting point for the chart.</p>'):
    '<h2 class="spaced">Track your first total</h2><p class="info">RobAFK adds the value of your Bag and one Large Nightstand. Moving items between them keeps your total the same.</p>';
-  const solo=v&&priceUI.solo()?row('store','Solo sale (+50%)','<b class="soloPayout">'+cash(Math.round(v.total*1.5))+'</b>'):'';
+  const soloLabel=last?.eligible===0?'Solo · base only':last?.manual?'Solo · loot +50%':'Solo · visible loot +50%';
+  const solo=priceUI.solo()&&last?.soloPayout!=null?row('store',soloLabel,'<b class="soloPayout">'+cash(last.soloPayout)+'</b>'):'';
   const table='<div class="surface spaced">'+row('bag','Bag','<b>'+(v?cash(v.bag):'—')+'</b>')+row('store','Large Nightstand','<b>'+(v?cash(v.nightstand):'—')+'</b>')+solo+'</div>';
   const caption=last?'<div class="foot">'+(last.manual?'Entered':'Scanned')+' '+date(last.at)+'<em></em>'+btn('worth:history','History '+icon('arrow',14),'link')+'</div>':'';
   const hint=warning||(state.enabled?'Keep both totals visible for a second each time you open the same Large Nightstand.':
@@ -60,7 +63,11 @@ const worthUI=(()=>{
    case 'save':{
     const bag=amount('bagValue'),nightstand=amount('storageValue');
     if(bag===null||nightstand===null)return warn('Enter both amounts as whole dollars, up to 12 digits each.');
-    return save('add',{bag,nightstand});
+    const filled=$('excludedValue')?.value.trim();
+    const excluded=filled?amount('excludedValue'):null;
+    if(filled&&(excluded===null||excluded>bag+nightstand))
+      return warn('Enter an excluded value between 0 and the combined balance.');
+    return save('add',{bag,nightstand,excluded});
    }
    case 'clear':return ask('Delete all net worth snapshots on this PC and turn off auto-scan?','Clear history',()=>save('clear'));
   }

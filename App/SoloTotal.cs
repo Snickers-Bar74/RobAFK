@@ -16,8 +16,8 @@ internal readonly record struct SoloTotal(Rectangle Bounds,long Base,long Eligib
         !item.Key.StartsWith("grenade_launcher_shell_",StringComparison.Ordinal)&&
         !(item.Group=="Equipment"&&item.Key.StartsWith("vest",StringComparison.Ordinal));
     static readonly Dictionary<string,int> Fence=ItemCatalog.Entries.Where(Qualifies).ToDictionary(i=>i.Key,i=>i.Price);
-    public static long Estimate(long balance,long eligible)=>balance+(eligible+1)/2;
-    public long Payout=>Estimate(Base,Eligible);
+    public static long Estimate(long eligible)=>eligible+(eligible+1)/2;
+    public long Payout=>Estimate(Eligible);
 
     internal static long? Combined(SoloTotal[] totals,Balances pair)
     {
@@ -76,22 +76,24 @@ internal readonly record struct SoloTotal(Rectangle Bounds,long Base,long Eligib
         using var amount=new Font("Segoe UI",14,FontStyle.Bold,GraphicsUnit.Pixel);
         using var format=new StringFormat(StringFormat.GenericTypographic)
             {LineAlignment=StringAlignment.Center,FormatFlags=StringFormatFlags.NoWrap};
-        string caption=Eligible==0?(VisibleOnly?"Visible · base only":"Solo · base only"):VisibleOnly?"Visible · Solo +50%":
-            Eligible<Base?"Solo · visible loot +50%":"Solo +50%";
+        string caption=VisibleOnly||Eligible<Base?"Solo · visible loot +50%":"Solo +50%";
         string price="$"+Payout.ToString("N0",CultureInfo.InvariantCulture);
-        float offset=18+g.MeasureString(caption,label,1000,format).Width;
+        float offset=36+g.MeasureString(caption,label,1000,format).Width;
         float width=offset+g.MeasureString(price,amount,1000,format).Width+10;
         float fit=Math.Min(1,(Bounds.Width/scale-2)/width);
         g.TranslateTransform(Bounds.Width/scale-width*fit-1,0);
         g.ScaleTransform(fit,1);
         using var path=new GraphicsPath();
-        path.AddRoundedRectangle(new RectangleF(.5f,.5f,width-1,24),new SizeF(7,7));
-        using var fill=new SolidBrush(Color.FromArgb(242,8,24,39));
-        using var edge=new Pen(Color.FromArgb(165,132,217,250));
-        using var accent=new SolidBrush(Color.FromArgb(148,232,255));
+        path.AddRoundedRectangle(new RectangleF(.5f,.5f,width-1,24),new SizeF(5,5));
+        using var fill=new LinearGradientBrush(new PointF(0,0),new PointF(0,25),
+            Color.FromArgb(250,43,40,34),Color.FromArgb(250,20,19,18));
+        using var edge=new Pen(Color.FromArgb(135,224,193,131));
+        using var accent=new SolidBrush(Color.FromArgb(255,218,143));
         g.FillPath(fill,path);
         g.DrawPath(edge,path);
-        g.DrawString(caption,label,accent,10,12,format);
+        g.FillPolygon(accent,new PointF[]{new(12,7),new(16,12.5f),new(12,18),new(8,12.5f)});
+        g.DrawString(caption,label,accent,21,12,format);
+        g.DrawLine(edge,offset-7,6,offset-7,19);
         g.DrawString(price,amount,Brushes.White,offset,12,format);
         g.Restore(state);
     }

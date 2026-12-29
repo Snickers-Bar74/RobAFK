@@ -76,7 +76,7 @@ const previews = {
     title: "See what each trip adds.",
     body: "Track the combined value of your Bag and one Large Nightstand. Enable auto-scan and open the same nightstand each time, or enter both totals by hand.",
     views: [
-      ["Overview","net-worth","The solo estimate adds 50% to eligible loot. Cash, armor, healing items and ammo keep their base value."],
+      ["Overview","net-worth","The Solo total shows eligible loot plus 50%. Cash, armor, healing items and ammo are excluded."],
       ["History","net-worth-history","Review up to 250 changes stored on your PC. These example totals were entered manually."]
     ]
   },

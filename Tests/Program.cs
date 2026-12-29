@@ -49,6 +49,11 @@ static class Test
         loop=new Runner(r with{Delay=900},0,()=>focus,log.Add,true,"Space",cutoff:DateTimeOffset.Now.AddHours(1),idle:()=>idle);
         loop.Tick(10);focus=true;loop.Tick(250);
         Assert(loop.Read(250).Message.StartsWith("ROB RUN is focused.")&&loop.Read(250).Paused,"restoring focus updates the pause explanation");
+        Assert(loop.Read(250) is {Detail:"Auto-resume in",Seconds:300},"show idle recovery instead of the frozen route delay");
+        idle=300000;
+        Assert(loop.Read(1250).Seconds==4,"an idle desktop still requires five seconds of stable focus");
+        idle=30000;
+        Assert(loop.Read(1500).Seconds==270,"new activity resets the displayed recovery deadline");
         idle=299999;loop.Tick(300000);
         Assert(loop.Read(300000).Paused&&log.Count==0,"no overnight inputs while user is active");
         idle=300000;loop.Tick(300001);
@@ -68,6 +73,10 @@ static class Test
     }
     [STAThread]
     static int Main(string[] args){
+        if(args is ["--simulate"]){
+            try{Engine();FarmingSimulation.Run(Assert);return 0;}
+            finally{Directory.Delete(dir,true);}
+        }
         if(args.Length>0&&args[0]=="--displays"){
             try{DisplayTests.Run(dir,Assert,args.ElementAtOrDefault(1));return 0;}
             catch(Exception e){Console.WriteLine(e);return 1;}
@@ -127,6 +136,7 @@ static class Test
         StackTests.Run(dir,Assert);
         WorthTests.Run(dir,Assert);
         Engine();
+        FarmingSimulation.Run(Assert);
         SmartTests.Run(Assert);
         VisualTests.Run(dir,Assert);
         if(!args.Contains("--window"))return 0;
@@ -173,6 +183,17 @@ static class Test
                     "the snow cap leaves the farming button clickable");
                 app.Hide();
                 await Until("getComputedStyle(document.querySelector('.flurry'),'::before').animationPlayState==='paused'");
+                Assert(await Eval("""
+                    (()=>{
+                      const layers=document.querySelector('.flurry').getAnimations({subtree:true});
+                      const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+                      if(layers.length!==(reduced?0:2))return false;
+                      layers.forEach((layer,i)=>layer.currentTime=1234+i*500);
+                      render();
+                      const times=winter.phases();
+                      return times.length===layers.length&&times.every((t,i)=>Math.abs(t-(1234+i*500))<1);
+                    })()
+                    """)=="true","refresh preserves both snow layers and respects reduced motion");
                 app.Show();
                 await Until("getComputedStyle(document.querySelector('.flurry'),'::before').animationPlayState==='running'");
                 Assert(await Eval("document.body.innerText.includes('Six tables') && document.body.innerText.includes('Stand in your usual corner') && document.querySelectorAll('.primary').length===1")=="true"&&game.Log.Count==0,
@@ -234,7 +255,7 @@ static class Test
                 await Eval("$('excludedValue').value='25,000'");
                 await Click("worth:save");
                 await Until("document.body.innerText.includes('$2,054,158')");
-                Assert(await Eval("document.querySelector('.soloPayout').textContent==='$3,068,737'")=="true","manual solo sale estimate excludes cash from the bonus");
+                Assert(await Eval("document.querySelector('.soloPayout').textContent==='$3,043,737'")=="true","manual solo sale estimate excludes cash entirely");
                 foreach(int amount in new[]{606000,610000,599200,675000,700300,698500,780000})
                 {
                     await Click("worth:add");
@@ -244,6 +265,7 @@ static class Test
                 await Snap("net-worth");
                 Assert(await Eval("document.querySelectorAll('.worthPlot circle').length===8 && document.body.innerText.includes('+$231,842')")=="true","chart and change agree with manual entries");
                 await Click("worth:history");await Snap("net-worth-history");
+                Assert(await Eval("document.querySelector('.worthBonus').textContent==='Solo $3,391,500 · +$1,130,500 bonus'")=="true","history bonus uses only qualifying loot");
                 await Click("worth:clear");await Click("back");
                 Assert(await Eval("document.querySelectorAll('.worthRecord').length===8")=="true","cancel keeps net worth snapshots");
                 await Click("worth:clear");await Click("yes");

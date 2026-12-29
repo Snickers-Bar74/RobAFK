@@ -23,11 +23,21 @@ Opening the executable again brings back the existing popup. The × hides it. Ri
 
 ## Winter theme
 
+The snow keeps its position when the popup refreshes. Both layers still pause when hidden.
+
 Winter is on by default. Open **Settings** to preview **Classic** or **Winter**, then choose **Save settings**. Turn off **Falling snow** to keep the mountain scene and the snow cap on the farming button without the flakes. The back arrow discards the preview.
 
 The snow stays inside the popup and pauses while it's hidden. With reduced motion enabled in Windows, the flakes stay still. The compact run view and calibration images stay clear of snow.
 
+## Offline farming checks
+
+Run `node Tests/PopupMotion.mjs <playwright-directory>` with an existing Node project that has Playwright installed and Chrome available. This renders the embedded popup offline with a simulated host. It checks snow continuity, harvest progress, the completion checkmark, manual payout preview and history in both motion settings. The Windows CI job installs its own test dependency in the runner’s temporary folder.
+
+Run `dotnet run --project Tests -c Release -- --simulate` to replay 10,000 synthetic six-table routes. The runner receives a simulated clock and records key events in memory. Each case also checks a separate harvest indicator trace and a bag and storage valuation, including partial and stale scans. Failures print the seed and case number. The interruption frequency is deliberately high to exercise recovery. It does not estimate live farming success or earnings.
+
 ## Net worth
+
+While entering a snapshot, the solo preview shows the estimated payout and the extra dollars earned from eligible loot. Background scans keep the chart up to date without closing the form. Open **History** to compare saved bonuses. The bonus is separate from the underlying balance.
 
 Open **Net worth** from Autopilot or Macros. Choose **Enable auto-scan**, return to ROB RUN and open your **Large Nightstand**. Keep both dollar amounts visible and still for a second. Scanning also works during farming and while the popup is hidden. Use **Add snapshot** to enter the two amounts yourself if the headings or digits are hard to read.
 
@@ -41,7 +51,7 @@ Auto-scan starts off. It reads a narrow strip of the focused game window locally
 
 ## Stack prices
 
-**Solo +50%** keeps the game's displayed total as the base and adds 50% only to recognized, visible qualifying loot with a catalog price and readable quantity. Cash, armor plates, wearable vests, AFAKs, injectors, painkillers, ammo, grenades and launcher shells keep their base value. Police badges still qualify even though the game groups them with ammo. Off-screen, unidentified and custom items get no bonus. A $35,000 balance with $25,000 of cash and supplies and $10,000 of qualifying loot gives a $40,000 estimate. When the balance is unreadable, **Visible** covers recognized stacks only and uses your configured prices. The estimate rounds half dollars up.
+**Solo +50%** estimates the sale of recognized, visible loot with a catalog price and readable quantity. Cash, armor plates, wearable vests, AFAKs, injectors, painkillers, ammo, grenades and launcher shells contribute $0 to the estimate. Police badges still qualify. Off-screen, unidentified and custom items are omitted. A $35,000 balance with $25,000 of cash and supplies and $10,000 of eligible loot gives a $15,000 Solo total. When the balance is unreadable, the estimate uses your configured prices for visible qualifying stacks. Half dollars round up.
 
 The **Net worth** screen estimates the combined Bag and Large Nightstand payout. For manual snapshots, enter the total value of cash and excluded supplies already included across both balances. Enter 0 if there are none. A blank field or an older snapshot without a breakdown leaves the estimate off. Auto-scan uses the visible loot when the snapshot was taken. The sale bonus never changes stack prices or recorded balances. Toggle **Stack prices → Customize → Labels → Solo sale total (+50%)** and choose **Apply changes** to control both estimates.
 
@@ -129,7 +139,7 @@ RobAFK asks Windows to keep the display and system awake during an overnight run
 
 When a server banner covers the bag, RobAFK waits for the message to clear and checks the slots again. A service outage or a persistent mismatch still pauses the session. If a room has a saved side approach to its starting corner, Auto recovery checks the compass after turning and requires the original starting view before clearing the pass.
 
-If ROB RUN loses focus during an overnight countdown, RobAFK releases its keys and waits. Once ROB RUN is focused and Windows has had five minutes without input, the countdown resumes on its original schedule. If the scheduled time passed, there is a five-second delay. Manual pauses and interruptions during movement or transfers require a separate resume.
+If ROB RUN loses focus during an overnight countdown, RobAFK releases its keys and waits. When focus returns, **Auto-resume in** shows the time left until both conditions are met. ROB RUN must stay focused for five seconds and Windows must have five minutes without input. New activity resets the idle countdown. Farming then resumes on its original schedule, with a five-second delay if the scheduled time passed. Manual pauses and interruptions during movement or transfers require a separate resume.
 
 ### After an interruption
 
@@ -244,11 +254,17 @@ Routes and preferences are saved in `%LOCALAPPDATA%\RobAFK\routes.json`. The pre
 
 Calibration templates are stored in `%LOCALAPPDATA%\RobAFK\Vision`. Optional failure images include the visible game area and may contain chat or overlays. They stay in the local Failures folder until you remove them.
 
-Build on Windows x64 with the .NET 10 SDK. The interface is embedded in the executable. The native Windows host uses WebView2, OpenCvSharp, Windows Raw Input and SendInput.
+Build on Windows x64 with the .NET 10 SDK specified in `global.json`. The interface is embedded in the executable. The native Windows host uses WebView2, OpenCvSharp, Windows Raw Input and SendInput.
+
+The app and tests each have a NuGet lockfile. Intentional package or SDK changes
+can affect the SDK-provided linker as well as WebView2 and OpenCvSharp. Run
+`dotnet restore Tests/RobAFK.Tests.csproj --force-evaluate` after an update,
+review both lockfile diffs, then verify the locked restore and replay tests.
 
 ```powershell
-dotnet publish App -c Release -r win-x64 --self-contained true -o Release
-dotnet run --project Tests -c Release
+dotnet restore Tests/RobAFK.Tests.csproj --locked-mode
+dotnet publish App -c Release -r win-x64 --self-contained true --no-restore -o Release
+dotnet run --project Tests -c Release --no-restore
 dotnet run --project Tests -c Release -- --built-in
 dotnet run --project Tests -c Release -- --displays
 dotnet run --project Tests -c Release -- --scaled

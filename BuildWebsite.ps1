@@ -16,7 +16,9 @@ if (!(Select-String -LiteralPath "$site/index.html" -SimpleMatch "v$version<" -Q
 $publish = Join-Path $PSScriptRoot "Release/v$version/publish"
 $exe = Join-Path $publish 'RobAFK.exe'
 # Several source revisions can share a version. Always publish and check the embedded commit.
-dotnet publish "$PSScriptRoot/App" -c Release -r win-x64 --self-contained true -o $publish
+dotnet restore "$PSScriptRoot/App/RobAFK.csproj" -r win-x64 --locked-mode
+if ($LASTEXITCODE) { throw 'Locked dependency restore failed' }
+dotnet publish "$PSScriptRoot/App" -c Release -r win-x64 --self-contained true --no-restore -o $publish
 if ($LASTEXITCODE) { throw 'Windows publish failed' }
 $info = (Get-Item -LiteralPath $exe).VersionInfo
 if ($info.FileVersion -ne "$version.0" -or $info.ProductVersion -ne "$version+$revision") {

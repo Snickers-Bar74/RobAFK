@@ -18,13 +18,22 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.x
+          global-json-file: global.json
+      - name: Verify locked NuGet dependencies
+        run: dotnet restore Tests/RobAFK.Tests.csproj --locked-mode
       - name: Test engine
-        run: dotnet run --project Tests -c Release
+        run: dotnet run --project Tests -c Release --no-restore
       - name: Replay built-in room without a game or user profile
         run: dotnet run --project Tests -c Release --no-build -- --built-in
+      - name: Check popup motion and loot estimates in offline Chrome
+        shell: pwsh
+        run: |
+          $deps = Join-Path $env:RUNNER_TEMP 'popup-checks'
+          npm install --prefix $deps --no-audit --no-fund --ignore-scripts --save-exact playwright@1.64.1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node Tests/PopupMotion.mjs $deps
       - name: Publish for Windows x64
-        run: dotnet publish App -c Release -r win-x64 --self-contained true -o Release
+        run: dotnet publish App -c Release -r win-x64 --self-contained true --no-restore -o Release
       - uses: actions/upload-artifact@v4
         with:
           name: RobAFK-Windows-x64

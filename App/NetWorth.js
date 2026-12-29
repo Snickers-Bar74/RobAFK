@@ -18,7 +18,8 @@ const worthUI=(()=>{
  }
  function history(){
   const rows=state.points.toReversed().map(p=>'<div class="worthRecord"><div class="flex"><b>'+cash(p.values.total)+'</b><em></em><small>'+date(p.at)+'</small></div>'+
-   '<small>Bag '+cash(p.values.bag)+' · Nightstand '+cash(p.values.nightstand)+(p.manual?' · Manual':'')+'</small></div>').join('');
+   '<small>Bag '+cash(p.values.bag)+' · Nightstand '+cash(p.values.nightstand)+(p.manual?' · Manual':'')+'</small>'+
+   (priceUI.solo()&&p.eligible!=null&&p.soloPayout!=null?'<small class="worthBonus">Solo '+cash(p.soloPayout)+' · '+delta(p.soloPayout-p.eligible)+' bonus</small>':'')+'</div>').join('');
   return panel(chromeBar('Net worth history')+'<div class="worthList" tabindex="0">'+rows+'</div>'+
    '<div class="foot">Up to 250 changes on this PC<em></em>'+btn('worth:clear','Clear history','link')+'</div>','worth');
  }
@@ -26,8 +27,9 @@ const worthUI=(()=>{
   const input=(id,label,n)=>'<label>'+label+'<input class="field" id="'+id+'" inputmode="numeric" placeholder="$0" maxlength="16" value="'+(n??'')+'"></label>';
   return panel(chromeBar('Add snapshot')+'<p class="info">Enter the two totals shown together in the open Large Nightstand. Use 0 for an empty balance.</p>'+
    input('bagValue','Bag',last?.values.bag)+input('storageValue','Large Nightstand',last?.values.nightstand)+
-   (priceUI.solo()?input('excludedValue','Value excluded from the solo bonus')+
-    '<p class="info">Add up cash, armor, healing items and ammo in both totals. Enter 0 if none, or leave blank to skip the estimate.</p>':'')+
+   (priceUI.solo()?input('excludedValue','Value excluded from the Solo total')+
+    '<p class="info">Add up cash, armor, healing items and ammo in both totals. Enter 0 if none, or leave blank to skip the estimate.</p>'+
+    '<output class="worthBonus" id="soloPreview" for="bagValue storageValue excludedValue" aria-live="polite">Solo estimate —</output>':'')+
    actions(btn('back','Cancel'),main('worth:save','Save snapshot')),'worth');
  }
  function page(){
@@ -39,7 +41,7 @@ const worthUI=(()=>{
    (points.length>1?'<div class="sub">'+delta(v.total-points[0].values.total)+' since '+date(points[0].at)+'</div>'+chart(points):
    '<p class="sub">Your first total sets the starting point for the chart.</p>'):
    '<h2 class="spaced">Track your first total</h2><p class="info">RobAFK adds the value of your Bag and one Large Nightstand. Moving items between them keeps your total the same.</p>';
-  const soloLabel=last?.eligible===0?'Solo · base only':last?.manual?'Solo · loot +50%':'Solo · visible loot +50%';
+  const soloLabel=last?.manual?'Solo · loot +50%':'Solo · visible loot +50%';
   const solo=priceUI.solo()&&last?.soloPayout!=null?row('store',soloLabel,'<b class="soloPayout">'+cash(last.soloPayout)+'</b>'):'';
   const table='<div class="surface spaced">'+row('bag','Bag','<b>'+(v?cash(v.bag):'—')+'</b>')+row('store','Large Nightstand','<b>'+(v?cash(v.nightstand):'—')+'</b>')+solo+'</div>';
   const caption=last?'<div class="foot">'+(last.manual?'Entered':'Scanned')+' '+date(last.at)+'<em></em>'+btn('worth:history','History '+icon('arrow',14),'link')+'</div>':'';
@@ -53,6 +55,17 @@ const worthUI=(()=>{
   if(!/^(?:\d{1,12}|\d{1,3}([., ])\d{3}(?:\1\d{3}){0,2})$/.test(s))return null;
   return Number(s.replace(/[., ]/g,''));
  }
+ document.addEventListener('input',()=>{
+  if(screen!=='worthEntry'||!$('soloPreview'))return;
+  const bag=amount('bagValue'),stored=amount('storageValue'),excluded=amount('excludedValue');
+  let text='Solo estimate —';
+  if(bag!=null&&stored!=null&&excluded!=null){
+   const eligible=bag+stored-excluded,bonus=Math.ceil(eligible/2);
+   text=eligible<0?'Excluded value exceeds your balance.':
+    'Solo '+cash(eligible+bonus)+' · '+delta(bonus)+' bonus';
+  }
+  $('soloPreview').textContent=text;
+ });
  function action(op){
   switch(op){
    case 'open':from=screen;return go('worth');

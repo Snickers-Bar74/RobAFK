@@ -152,7 +152,8 @@ internal sealed class HarvestEvidence
         if(label)
         {
             if(first<0)first=elapsed;
-            if(Started&&elapsed-last>750)interrupted=true;
+            // An isolated first frame must not bridge a stalled capture.
+            if(last>=0&&elapsed-last>750)interrupted=true;
             last=elapsed;hits++;clears=0;
             if(fill>0&&fill<=Math.Min(100,elapsed/40+16))
             {

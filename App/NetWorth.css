@@ -7,5 +7,6 @@
 .worthRecord b{font-weight:600;font-size:16px}
 .worthRecord small{font-size:12px}
 .worth .row b{white-space:nowrap}
-.worth .soloPayout{color:var(--accent)}
+.worth .soloPayout,.worth .worthBonus{color:#ffda8f}
+.worth .worthBonus{display:block;margin-top:5px;font-size:12.5px;overflow-wrap:anywhere}
 @media(max-width:385px){.pilotPage header{gap:5px}.pilotPage header .link{padding-inline:4px}}

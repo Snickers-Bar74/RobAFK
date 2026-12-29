@@ -154,7 +154,16 @@ button:disabled{opacity:.4;cursor:default}
 .mini .filling b{font-size:12px;font-variant-numeric:tabular-nums}
 .filling progress{position:absolute;bottom:0;left:0;width:100%;height:3px;appearance:none;border:none}
 .filling progress::-webkit-progress-bar{background:#ffffff15}
-.filling progress::-webkit-progress-value{background:#fff;transition:width .12s linear}
+.filling progress::-webkit-progress-value{background:#fff}
+@media(prefers-reduced-motion:no-preference){
+ .filling progress::-webkit-progress-value{transition:width .12s linear}
+ .mini .complete.justCollected svg{animation:harvest-check .26s ease-out}
+}
+@keyframes harvest-check{
+ from{transform:translateY(3px) scale(.75);opacity:.55}
+ 65%{transform:translateY(-1px) scale(1.12);opacity:1}
+ to{transform:none}
+}
 .interrupted{display:grid;grid-template-columns:1fr auto;gap:5px 10px;margin-top:12px;padding:11px 13px;border:1px solid #ffffff21;border-radius:13px;background:#ffffff08;font-size:13px}
 .interrupted .link{text-decoration:underline;text-underline-offset:3px}
 .panel .interrupted small{grid-column:1/-1;max-width:none;white-space:normal;color:#bcbcbc;font-size:12px}

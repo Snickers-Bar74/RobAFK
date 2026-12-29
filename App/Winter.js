@@ -29,9 +29,16 @@ const winter=(()=>{
   root.classList.toggle('snowfall',!!p?.winter&&!!p?.snowfall);
   root.dataset.page=screen;
  }
- function decorate(){
+ // Rebuilding the panel used to rewind both snow layers on every refresh.
+ function phases(){
+  return document.querySelector('.flurry')?.getAnimations({subtree:true})
+   .map(animation=>animation.currentTime);
+ }
+ function decorate(times){
   if(screen==='mini'||screen==='snapshot')return;
   $('app').firstElementChild?.insertAdjacentHTML('afterbegin',sky);
+  if(times?.length)document.querySelector('.flurry')?.getAnimations({subtree:true})
+   .forEach((animation,i)=>{if(times[i]!=null)animation.currentTime=times[i]});
  }
  function edit(){draft={winter:db.winter,snowfall:db.snowfall}}
  function choices(){
@@ -48,6 +55,6 @@ const winter=(()=>{
   controls.outerHTML=choices();
   document.querySelector('[data-act="winter:'+key+'"]')?.focus({preventScroll:true});
  }
- return {apply,decorate,edit,choices,update,selection:()=>draft,
+ return {apply,phases,decorate,edit,choices,update,selection:()=>draft,
   extra:key=>db?.winter?icon(key,key==='play'?14:15):''};
 })();

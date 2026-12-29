@@ -174,9 +174,10 @@ function view(){
  }
 }
 function render(){
+ const snowTimes=winter.phases();
  winter.apply();
  $('app').innerHTML=view();
- winter.decorate();
+ winter.decorate(snowTimes);
  if(screen==='visuals')displayUI.paint();else displayUI.stopPreview();
  if(screen==='snapshot')wireCrop();
  if(screen==='prices'||screen==='lootEditor')priceUI.restore();
@@ -396,7 +397,12 @@ window.chrome.webview.addEventListener('message',({data:m})=>{
  case 'visualScene':displayUI.loadScene(m.jpeg);break;
  case 'visualWarning':displayUI.warning(m.message);break;
  case 'visualsSaved':displayUI.saved(m.prefs);break;
- case 'worth':worthUI.set(m);if(screen.startsWith('worth')||screen==='confirm'&&confirmation.prev==='worthHistory')go('worth');break;
+ case 'worth':
+  worthUI.set(m);
+  // Background scans may update the chart while a snapshot is being typed.
+  if(screen==='worthEntry'&&!m.manualSaved)break;
+  if(screen.startsWith('worth')||screen==='confirm'&&confirmation.prev==='worthHistory')go('worth');
+  break;
  case 'prices':case 'lootHidden':case 'lootPreview':priceUI.set(m);break;
  case 'init':priceUI.set(m);worthUI.set(m);displayUI.init(m);version=m.version;refs=Object.fromEntries(m.refs.map(r=>[r.key,r]));db=m.library;keys=m.keys;jumps=m.jumps;profiles=m.rooms;selected=m.selected||profiles[0]?.id;go(room()&&(m.selected||!current())?'pilot':'home');break;
  case 'rooms':
@@ -412,13 +418,20 @@ window.chrome.webview.addEventListener('message',({data:m})=>{
   const time=document.querySelector('.mini .clock');
   const layout=s=>JSON.stringify({...s,seconds:0,pilot:s.pilot?{...s.pilot,fill:s.pilot.fill>0}:null});
   const same=screen==='mini'&&time&&marker===m.section&&layout(status)===layout(m.status);
+  const collected=screen==='mini'&&status?.pilot&&m.status.pilot&&status.completed===m.status.completed
+    ?m.status.pilot.collected&~status.pilot.collected:0;
   status=m.status;marker=m.section;
   if(same){
    time.textContent=tm(status.seconds);
    const meter=document.querySelector('.filling progress');
    if(meter){meter.value=status.pilot.fill;meter.previousElementSibling.textContent=status.pilot.fill+'%'}
   }
-  else go('mini');
+  else {
+   go('mini');
+   if(collected)document.querySelectorAll('.mini .progressStops span').forEach((tile,i)=>{
+    if(collected&(1<<i))tile.classList.add('justCollected');
+   });
+  }
   break;
  }
  case 'stopped':learningCorner=false;if(runUntil){farmMode=null;nightEnd=null;runUntil=null}if(screen==='mini')go(returnTo,m.message);else if(m.message)warn(m.message);break;

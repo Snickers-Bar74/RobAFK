@@ -55,8 +55,8 @@ internal static class WorthTests
         var pair=new Balances(548158,1506000);
         check(Read(frame)==pair,"both headings and grouped dollar amounts are read together");
         var estimates=StackReader.Read(frame,PriceBook.Default)!.Totals;
-        check(estimates.Length==2&&estimates[0].Payout==1506000&&estimates[1].Payout==548158&&
-            estimates.All(t=>!t.VisibleOnly&&t.Bounds.Bottom<=138),"unidentified balances never get a sale bonus");
+        check(estimates.Length==2&&estimates.All(t=>t.Payout==0)&&
+            estimates.All(t=>!t.VisibleOnly&&t.Bounds.Bottom<=138),"unidentified balances do not count toward Solo proceeds");
         var bag=new BagLocation(Viewport.Options(new(1920,1080),new(1920,1080)).Single(),1116,192);
         var region=bag.Inventory;
         using var inventory=new Mat(frame,new Rect(region.X,region.Y,region.Width,region.Height));
@@ -80,13 +80,14 @@ internal static class WorthTests
             new(new(1420,192,74,74),3,heal),
             new(new(609,192,74,74),1,money),
             new(new(685,192,74,74),0,loot)]);
-        check(mixed[0].Payout==pair.Nightstand&&mixed[1].Payout==pair.Bag+4000&&
-            SoloTotal.Combined(mixed,pair)==8000,"only known loot earns a bonus, independently per panel");
+        check(mixed[0].Payout==0&&mixed[1].Payout==12000&&
+            SoloTotal.Combined(mixed,pair)==8000,"only known loot counts toward Solo proceeds, independently per panel");
         check(SoloTotal.Combined(mixed,new(100,200))==null,"ignore grid scans from a different balance");
         check(new WorthPoint(DateTimeOffset.Now,pair,false).SoloPayout==null,
             "older snapshots without a loot breakdown do not assume all loot");
-        check(SoloTotal.Estimate(35000,10000)==40000&&SoloTotal.Estimate(25000,0)==25000,
-            "cash retains face value in mixed and cash-only inventories");
+        check(new WorthPoint(DateTimeOffset.Now,new(25000,10000),true,10000).SoloPayout==15000&&
+            new WorthPoint(DateTimeOffset.Now,new(25000,0),true,0).SoloPayout==0,
+            "cash contributes zero in mixed and cash-only inventories");
         Cv2.Rectangle(frame,new Rect(1537,155,8,19),Scalar.Black,-1);
         check(Read(frame)==null,"one obscured balance rejects the whole reading");
 

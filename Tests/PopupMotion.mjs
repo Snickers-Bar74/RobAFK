@@ -100,22 +100,28 @@ try {
         { key: 'a', name: 'Bank', place: 'Vault', low: 650000, high: 1020000, drills: 1, tool: 'drill', label: 'Whole bank' },
         { key: 'b', name: 'Pharmacies', place: 'Office', low: 30000, high: 30000, drills: 1, tool: 'mini_drill', label: 'Always spawns' },
         { key: 'c', name: 'Armory', place: 'Police', low: null, high: null, drills: 0, tool: 'mini_drill', label: 'Always spawns' }];
-      const held = [{ key: 'c', count: 1 }, { key: 'b', count: 1 }, { key: 'a', count: 1 }];
+      const held = [{ key: 'b', count: 1 }];
       keysUI.set({ keyRooms, keyArt: { a: pixel, b: pixel, c: pixel }, bagKeys: { held: [], scanning: false } });
       go('pilot');
       const empty = document.querySelector('.keyStrip small').textContent;
       act('keys');
-      const hint = !!document.querySelector('.keyEmpty') && !document.querySelector('.keyTile');
+      const marks = () => [...document.querySelectorAll('#app .keyTile')].map(t => +!!t.querySelector('.keyHeld'));
+      const before = marks();
+      const scan = on => hostMessage({ type: 'bagKeys', bagKeys: { held: [], scanning: on } });
+      scan(true); act('keys:scan'); scan(false);
+      const cancelled = document.querySelector('.notice')?.textContent || '';
+      scan(true); scan(false);
+      const none = document.querySelector('.notice')?.textContent || '';
       hostMessage({ type: 'bagKeys', bagKeys: { held, scanning: false } });
       const prices = [...document.querySelectorAll('#app .keyTile b')].map(b => b.textContent);
       const tile = document.querySelector('#app [data-act="keys:pick:b"]');
       tile.focus();
       act('keys:pick:b');
       const motion = getComputedStyle(document.querySelector('#app .keyHead')).animationName;
-      return { empty, hint, prices, motion, name: document.querySelector('#app .keyHead h2').textContent,
+      return { empty, cancelled, none: none.includes('No room keys'), before, after: marks(), prices, motion, name: document.querySelector('#app .keyHead h2').textContent,
         kept: document.activeElement === tile && tile.getAttribute('aria-pressed') === 'true' };
     });
-    assert.deepEqual(keys, { empty: 'See what they open', hint: true, prices: ['$835k', '$30k', 'Unknown'],
+    assert.deepEqual(keys, { empty: 'What each one opens', cancelled: '', none: true, before: [0, 0, 0], after: [0, 1, 0], prices: ['$835k', '$30k', 'Unknown'],
       motion: reducedMotion === 'reduce' ? 'none' : 'key-swap-b', name: 'Pharmacies', kept: true });
     assert.deepEqual(errors, []);
     await page.close();

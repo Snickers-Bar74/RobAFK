@@ -53,7 +53,9 @@ Auto-scan starts off. It reads a narrow strip of the focused game window locally
 
 ## Keys
 
-**Your keys** on the home screen shows which rooms your keys and keycards open, how much loot always spawns there and how many Mini Drills to bring. Choose **Scan bag**, then open your Bag in ROB RUN and hold still for a second. Scroll down if you have more keys. With **Stack prices** on, the list also updates whenever you open your Bag. Safe Keys are left out.
+**Keys** on the home screen lists every room key and keycard, the room it opens, how much loot always spawns there and how many Mini Drills to bring. Safe Keys are left out.
+
+Keys in your Bag get a check mark. Choose **Scan bag**, then open your Bag in ROB RUN and hold still for a second. Scroll down if you have more keys. With **Stack prices** on, the marks also update whenever you open your Bag.
 
 The estimates come from fan guides, not from the game. The bank figure covers the whole building, and nobody has a figure for the police armory yet. RobAFK only reads the screen here and never sends input. Your last list is kept in `%LOCALAPPDATA%\RobAFK\keys.json`.
 

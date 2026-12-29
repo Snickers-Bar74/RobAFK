@@ -233,8 +233,8 @@ static class Test
                 Assert(new Storage(dir).Load().Theme=="blackout","Blackout selection persists");
                 Assert(await Eval("document.querySelector('.keyStrip small').textContent==='5 in your bag'")=="true","home shows the keys from the last look in the Bag");
                 await Click("keys");await Until("[...document.querySelectorAll('.keysPage img')].every(i=>i.naturalWidth>0)");await Snap("keys");
-                Assert(await Eval("[...document.querySelectorAll('.keyTile b')].map(b=>b.textContent).join()==='$835k,$98k,$30k,Unknown'")=="true",
-                    "keys are sorted by estimate and show their game pictures");
+                Assert(await Eval("(()=>{const t=[...document.querySelectorAll('.keyTile')],p=t.map(b=>b.querySelector('b').textContent);return t.length===19&&p[0]==='$835k'&&p[1]==='$98k'&&p.at(-1)==='Unknown'&&t.filter(b=>b.querySelector('.keyHeld')).length===4})()")=="true",
+                    "every key is listed by estimate with its picture, and the four in the Bag are marked");
                 await Click("keys:pick:room_key_13");
                 Assert(await Eval("['Strip Club','You have 2','$98k','$78k to $118k','2 Mini Drills'].every(t=>document.querySelector('.keyInfo').innerText.includes(t))")=="true",
                     "a key shows its room, estimate and drills");

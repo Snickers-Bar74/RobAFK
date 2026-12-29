@@ -21,13 +21,25 @@ Fresh runs check the starting corner first. If the view differs on another PC, R
 
 Opening the executable again brings back the existing popup. The × hides it. Right-click the tray icon to exit. Drag the top bar to move it.
 
-## Winter theme
+## Themes
 
-Winter is on by default. Open **Settings** to preview **Classic** or **Winter**, then choose **Save settings**. Turn off **Falling snow** to keep the mountain scene and the snow cap on the farming button without the flakes. The back arrow discards the preview.
+Open **Settings** to preview **Blackout**, **Winter** or **Classic**, then choose **Save settings**. The back arrow discards the preview. Blackout is the default. Profiles that had Winter switched off stay on Classic.
 
-The snow stays inside the popup and pauses while it's hidden. With reduced motion enabled in Windows, the flakes stay still. The compact run view and calibration images stay clear of snow.
+**Blackout** is black with white lettering. Snow settles on the tops of the buttons and the headline. Sweep the pointer through it to brush it off, and it slowly builds up again. The popup grows and shrinks from the bottom edge when a run starts, waits, stops or opens another page. While a run waits, the headline shows the time left. If a table fails, it names the table.
+
+**Winter** has the mountain scene and a snow cap on the farming button. **Classic** has neither snow nor scenery.
+
+Turn off **Falling snow** to stop the flakes. The snow that has settled stays. Snow pauses while the popup is hidden, and calibration images stay clear of it. With reduced motion enabled in Windows, the flakes stay still and pages change without moving.
+
+## Offline farming checks
+
+Run `node Tests/PopupMotion.mjs <playwright-directory>` with an existing Node project that has Playwright installed and Chrome available. This renders the embedded popup offline with a simulated host. It checks Blackout page changes, snow continuity, harvest progress, the completion checkmark, manual payout preview and history in both motion settings. The Windows CI job installs its own test dependency in the runner’s temporary folder.
+
+Run `dotnet run --project Tests -c Release -- --simulate` to replay 10,000 synthetic six-table routes. The runner receives a simulated clock and records key events in memory. Each case also checks a separate harvest indicator trace and a bag and storage valuation, including partial and stale scans. Failures print the seed and case number. The interruption frequency is deliberately high to exercise recovery. It does not estimate live farming success or earnings.
 
 ## Net worth
+
+While entering a snapshot, the solo preview shows the estimated payout and the extra dollars earned from eligible loot. Background scans keep the chart up to date without closing the form. Open **History** to compare saved bonuses. The bonus is separate from the underlying balance.
 
 Open **Net worth** from Autopilot or Macros. Choose **Enable auto-scan**, return to ROB RUN and open your **Large Nightstand**. Keep both dollar amounts visible and still for a second. Scanning also works during farming and while the popup is hidden. Use **Add snapshot** to enter the two amounts yourself if the headings or digits are hard to read.
 
@@ -41,36 +53,36 @@ Auto-scan starts off. It reads a narrow strip of the focused game window locally
 
 ## Stack prices
 
-**Solo +50%** keeps the game's displayed total as the base and adds 50% only to recognized, visible qualifying loot with a catalog price and readable quantity. Cash, armor plates, wearable vests, AFAKs, injectors, painkillers, ammo, grenades and launcher shells keep their base value. Police badges still qualify even though the game groups them with ammo. Off-screen, unidentified and custom items get no bonus. A $35,000 balance with $25,000 of cash and supplies and $10,000 of qualifying loot gives a $40,000 estimate. When the balance is unreadable, **Visible** covers recognized stacks only and uses your configured prices. The estimate rounds half dollars up.
+**Solo +50%** estimates the sale of recognized, visible loot with a catalog price and readable quantity. Cash, armor plates, wearable vests, AFAKs, injectors, painkillers, ammo, grenades and launcher shells contribute $0 to the estimate. Police badges still qualify. Off-screen, unidentified and custom items are omitted. A $35,000 balance with $25,000 of cash and supplies and $10,000 of eligible loot gives a $15,000 Solo total. When the balance is unreadable, the estimate uses your configured prices for visible qualifying stacks. Half dollars round up.
 
 The **Net worth** screen estimates the combined Bag and Large Nightstand payout. For manual snapshots, enter the total value of cash and excluded supplies already included across both balances. Enter 0 if there are none. A blank field or an older snapshot without a breakdown leaves the estimate off. Auto-scan uses the visible loot when the snapshot was taken. The sale bonus never changes stack prices or recorded balances. Toggle **Stack prices → Customize → Labels → Solo sale total (+50%)** and choose **Apply changes** to control both estimates.
 
 In **Net worth**, switch on **Stack prices**, hide the popup and open your Bag in ROB RUN. This works independently of Auto-scan. The overlay places each stack's estimated value above its icon, leaving the quantity and mouse input alone. Use windowed or borderless mode. The overlay hides when the inventory closes, the game loses focus or a macro, recording or calibration runs.
 
-Open a box, safe, nightstand or vehicle trunk beside your Bag. Prices, collection bookmarks and high-value outlines also appear on recognized items in the left-hand six-column grid. RobAFK looks for the English **Bag** heading and the left grid's dividers, so the container can have a different title. Scroll to bring an entire item into view and move the cursor away if a tooltip covers it. Other layouts may be skipped. Loot detection is read-only and leaves net worth tracking and automatic deposits limited to the Large Nightstand.
+Open a box, safe, nightstand or vehicle trunk beside your Bag. Prices, folded collection corners and gold high-value dots also appear on recognized items in the left-hand six-column grid. RobAFK looks for the English **Bag** heading and the left grid's dividers, so the container can have a different title. Scroll to bring an entire item into view and move the cursor away if a tooltip covers it. Other layouts may be skipped. Loot detection is read-only and leaves net worth tracking and automatic deposits limited to the Large Nightstand.
 
 Tab and E trigger a faster check for the Bag heading. Holding E keeps the check active through long interactions. After the Bag appears, the overlay listens for mouse wheel movement to refresh prices faster during scrolling. This does not record or intercept input. The scanner also polls for changes when you use other controls. Tab or Escape hides existing labels on the next key check. A separate heading check can hide labels while an item scan is still running.
 
 During an open inventory session, RobAFK reuses matches for identical panels and icons. The scanner checks the grid position and rarity before reusing an icon and reads the current quantity whenever a panel changes. Closing the Bag or switching apps clears these temporary matches.
 
-While labels are visible, RobAFK keeps a temporary copy of the inventory area behind them in memory. If a slot still matches, RobAFK removes its own overlay pixels from the next scan so prices and outlines don't interfere with recognition. A visible change to an item or count bypasses this correction for that slot. Hiding the overlay clears the reference. This check saves no screenshots.
+While labels are visible, RobAFK keeps a temporary copy of the inventory area behind them in memory. If a slot still matches, RobAFK removes its own overlay pixels from the next scan so prices and markers don't interfere with recognition. A visible change to an item or count bypasses this correction for that slot. Hiding the overlay clears the reference. This check saves no screenshots.
 
 ![Stack prices on a saved inventory frame](docs/stack-prices.png)
 
-The dollar sign and label border show rarity. White, green, purple, gold and red indicate Common, Uncommon, Epic, Legendary and Exotic by default. Compact labels use K and M only when the shortened amount is exact. For example, $60,000 becomes $60K and $192,160 stays $192,160. Switch on **Full amounts** in **Stack prices** to show every digit. Press **Ctrl + Shift + H** with ROB RUN focused to temporarily hide or show the overlay.
+Prices are plain lettering with a dark outline, coloured by rarity. White, green, purple, gold and red indicate Common, Uncommon, Epic, Legendary and Exotic by default. Compact labels use K and M only when the shortened amount is exact. For example, $60,000 becomes $60K and $192,160 stays $192,160. Switch on **Full amounts** in **Stack prices** to show every digit. Press **Ctrl + Shift + H** with ROB RUN focused to temporarily hide or show the overlay.
 
 ### Collection items
 
-A **cyan bookmark** in the lower left means a recognized item can be used in a collection. These slots also get a cyan outline unless the high-value or Exotic highlight is active. The [ROB RUN 0.7.4 collection list](https://robrun.kulink.app/wiki/collections/) contains 34 collections with 108 distinct item variants. RobAFK checks eligibility by item ID. It cannot see your turn-in progress. An item can qualify even if you still need more copies.
+A **folded cyan corner** with a check mark at the top right means a recognized item can be used in a collection. The [ROB RUN 0.7.4 collection list](https://robrun.kulink.app/wiki/collections/) contains 34 collections with 108 distinct item variants. RobAFK checks eligibility by item ID. It cannot see your turn-in progress. An item can qualify even if you still need more copies.
 
-In **Net worth → Stack prices**, choose **All collections** or a specific collection in the catalog filter. Select an item to see every matching collection and required quantity. For example, Alcohol is required in both Basic Collection 1 and Additional Collection 1. Each asks for 10. To change which bookmarks appear in the game, go to **Customize → Highlights → Collection items**. The catalog filter is independent of your in-game choice.
+In **Net worth → Stack prices**, choose **All collections** or a specific collection in the catalog filter. Select an item to see every matching collection and required quantity. For example, Alcohol is required in both Basic Collection 1 and Additional Collection 1. Each asks for 10. To change which corners appear in the game, go to **Customize → Highlights → Collection items**. The catalog filter is independent of your in-game choice.
 
 ### Customize the overlay
 
 Choose **Customize** to see an offline preview with your own prices. **Apply changes** saves settings on this PC. **Cancel** leaves the saved style in place.
 
-- **Labels** offers Minimal, Compact and Detailed presets. Adjust font size, background opacity and horizontal position. **Per slot** divides the stack total by the number of squares the item occupies, rounded to the nearest dollar. A $29,556 laptop taking two squares displays $14,778/slot.
-- **Highlights** outlines valuable items in gold starting at $50,000 per occupied slot by default. Set a minimum value to hide low-value prices or turn on a pulse for Exotic items. Both thresholds compare the exact value per slot, even when displaying stack totals. Set either threshold to 0 to disable it. Collection bookmarks remain visible below the minimum and when the count is unclear.
+- **Labels** offers Minimal, Plain ink and Detailed presets. Adjust font size, outline opacity and position. **Per slot** divides the stack total by the number of squares the item occupies, rounded to the nearest dollar. A $29,556 laptop taking two squares displays $14,778/slot.
+- **Highlights** can mark valuable items with a gold dot. It is off by default. Set **Gold dot from** to the lowest value per occupied slot that should get one. Set a minimum value to hide low-value prices or turn on a pulse for Exotic items. Both thresholds compare the exact value per slot, even when displaying stack totals. Set either threshold to 0 to disable it. Folded corners remain visible below the minimum and when the count is unclear.
 - **Colors** changes each rarity accent independently. Use **Restore rarity colors** to return to the defaults.
 
 [Overlay preview](docs/loot-editor.png) · [Collection filter](docs/collections.png)
@@ -129,7 +141,7 @@ RobAFK asks Windows to keep the display and system awake during an overnight run
 
 When a server banner covers the bag, RobAFK waits for the message to clear and checks the slots again. A service outage or a persistent mismatch still pauses the session. If a room has a saved side approach to its starting corner, Auto recovery checks the compass after turning and requires the original starting view before clearing the pass.
 
-If ROB RUN loses focus during an overnight countdown, RobAFK releases its keys and waits. Once ROB RUN is focused and Windows has had five minutes without input, the countdown resumes on its original schedule. If the scheduled time passed, there is a five-second delay. Manual pauses and interruptions during movement or transfers require a separate resume.
+If ROB RUN loses focus during an overnight countdown, RobAFK releases its keys and waits. When focus returns, **Auto-resume in** shows the time left until both conditions are met. ROB RUN must stay focused for five seconds and Windows must have five minutes without input. New activity resets the idle countdown. Farming then resumes on its original schedule, with a five-second delay if the scheduled time passed. Manual pauses and interruptions during movement or transfers require a separate resume.
 
 ### After an interruption
 
@@ -244,16 +256,27 @@ Routes and preferences are saved in `%LOCALAPPDATA%\RobAFK\routes.json`. The pre
 
 Calibration templates are stored in `%LOCALAPPDATA%\RobAFK\Vision`. Optional failure images include the visible game area and may contain chat or overlays. They stay in the local Failures folder until you remove them.
 
-Build on Windows x64 with the .NET 10 SDK. The interface is embedded in the executable. The native Windows host uses WebView2, OpenCvSharp, Windows Raw Input and SendInput.
+Build on Windows x64 with the .NET 10 SDK specified in `global.json`. The interface is embedded in the executable. The native Windows host uses WebView2, OpenCvSharp, Windows Raw Input and SendInput.
+
+The app and tests each have a NuGet lockfile. Intentional package or SDK changes
+can affect the SDK-provided linker as well as WebView2 and OpenCvSharp. Run
+`dotnet restore Tests/RobAFK.Tests.csproj --force-evaluate` after an update,
+review both lockfile diffs, then verify the locked restore and replay tests.
 
 ```powershell
-dotnet publish App -c Release -r win-x64 --self-contained true -o Release
-dotnet run --project Tests -c Release
+dotnet restore Tests/RobAFK.Tests.csproj --locked-mode
+dotnet publish App -c Release -r win-x64 --self-contained true --no-restore -o Release
+dotnet run --project Tests -c Release --no-restore
 dotnet run --project Tests -c Release -- --built-in
 dotnet run --project Tests -c Release -- --displays
 dotnet run --project Tests -c Release -- --scaled
 dotnet run --project Tests -c Release -- --window
 .\Release\RobAFK.exe --check
 ```
+
+For a quiet native check, use `dotnet run --project Tests -c Release -- --popup-only`.
+This exercises the hidden WebView2 popup with a temporary profile and simulated
+game input. It skips the visible overlay checks and preview captures. Run
+`--window` separately when checking desktop overlays.
 
 The built-in test replays growing and ripe tables using synthetic frames, embedded references and a temporary profile. The window test uses simulated game input, a hidden popup with software rendering, and its own temporary library. Add `--no-previews` to skip capturing the test popup. The packaged check exits with code 0 once the embedded popup initializes. It does not start a macro.

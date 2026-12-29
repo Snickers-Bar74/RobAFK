@@ -14,11 +14,11 @@ internal static class CatalogTests
         var laptop=new StackTag(new(0,0,150,74),1,items.Single(r=>r.Key=="laptop_4"));
         var options=new LootOptions{PerSlot=true,Minimum=20000,Highlight=20000,Collection="Unique Collection 2"};
         check(laptop.Spaces==2&&options.Text(laptop,true)=="14,778/slot"&&!options.ShowPrice(laptop)&&
-            !options.Valuable(laptop)&&options.Mark(laptop),"per-slot thresholds do not hide a collection bookmark");
+            !options.Valuable(laptop)&&options.Mark(laptop),"per-slot thresholds do not hide a collection fold");
         check(!(options with{Collection="Off"}).Mark(laptop)&&!(options with{Collection="Unique Collection 1"}).Mark(laptop)&&
             (options with{Highlight=14778}).Valuable(laptop),"collection scope and minimum highlight are inclusive");
         var noCount=laptop with{Count=0};
-        check(options.Mark(noCount)&&!new LootOptions().ShowPrice(noCount),"unreadable counts allow only a collection bookmark");
+        check(options.Mark(noCount)&&!new LootOptions().ShowPrice(noCount),"unreadable counts allow only a collection fold");
         bool rejected=false;
         try{(options with{Epic="unknown"}).Validate();}catch(InvalidDataException){rejected=true;}
         check(rejected,"invalid custom colors are rejected before drawing");
@@ -26,8 +26,17 @@ internal static class CatalogTests
         {
             using var g=Graphics.FromImage(canvas);
             PriceOverlay.Draw(g,[laptop],false,options);
-            check(canvas.GetPixel(15,60).G>200&&canvas.GetPixel(74,7).A==0,"collection bookmark renders independently of the price");
+            check(canvas.GetPixel(138,2).G>200&&canvas.GetPixel(15,60).A==0&&canvas.GetPixel(74,7).A==0,"collection fold renders independently of the price");
         }
+        var defaults=new LootOptions();
+        check(defaults is {Size:13.5f,Align:"Left",Highlight:0,Legendary:"#F4C452"},"Plain ink uses the left edge and rarity colors");
+        var legacyOptions=defaults with {Size=12,Align="Center",Epic="#123456",Highlight=50000};
+        check(legacyOptions.UpgradeLabels()==(defaults with{Epic="#123456"}),"upgrading the old label style preserves custom colors");
+        var ink=PriceOverlay.Render(laptop.Slot,[laptop],false,defaults,1);
+        bool Painted(int x,int y)=>ink[(y*150+x)*4+3]!=0;
+        check(Enumerable.Range(0,150*74).All(i=>i/150<22||!Painted(i%150,i/150))&&
+            !Painted(0,0)&&!Painted(70,6)&&Painted(138,2)&&ink.Where((_,i)=>i%4==3).Count(a=>a>0)>350,
+            "prices and checked corners leave the quantity, rarity samples and center clear");
         check(items.Length==512&&items.DistinctBy(i=>i.Key).Count()==512&&items.DistinctBy(i=>i.Id).Count()==512&&
             items.All(i=>i.Price>0&&i.Max is >=1 and <=999)&&items.Count(i=>i.Tier=="Exotic")==23,
             "priced item variants have unique IDs and valid stack limits");

@@ -25,6 +25,7 @@ internal sealed class Runner
     readonly DateTimeOffset? cutoff;
     bool focusPause,waitingForIdle;
     long focusRestoredAt;
+    const int FocusDelayMs=5000,IdleDelayMs=300000;
     readonly Func<uint> idle;
     string reason="";
     public Runner(Route route,long now,Func<bool> focus,Action<Stroke> send,bool afk,string jump,bool once=false,bool only=false,IRecognition? vision=null,int section=-1,
@@ -123,7 +124,7 @@ internal sealed class Runner
         {
             if(!focus())focusRestoredAt=0;
             else if(focusRestoredAt==0)focusRestoredAt=now;
-            else if(now-focusRestoredAt>=5000&&idle()>=300000)Resume(now);
+            else if(now-focusRestoredAt>=FocusDelayMs&&idle()>=IdleDelayMs)Resume(now);
         }
         if(finished||paused)return 50;
         if(now-last>(playing?500:3000)){Pause(now,"The PC was asleep or stalled. Check your position.");return 50;}
@@ -190,12 +191,16 @@ internal sealed class Runner
     }
     public Status Read(long now)
     {
-        var seconds=playing?(smart!=null?now-started:started+routeLength-now):only?nextJump-now:paused?delayLeft:due-now;
+        // While waiting for inactivity, the saved route delay is frozen and
+        // can be much longer than the time until scheduling resumes.
+        bool recovering=paused&&!finished&&waitingForIdle&&focusRestoredAt!=0;
+        var seconds=recovering?Math.Max(FocusDelayMs-(now-focusRestoredAt),IdleDelayMs-(long)idle()):
+            playing?(smart!=null?now-started:started+routeLength-now):only?nextJump-now:paused?delayLeft:due-now;
         var part=Array.FindIndex(line.Ends,e=>e>now-started);
         var detail=playing?smart?.Detail??route.Label(section>=0?section:part<0?line.Ends.Length-1:part):
             only?"Next jump in":completed>0?"Next run in":"Starts in";
         if(!playing&&smart is Autopilot {Partial:true})detail="Checking again in";
-        return new(finished?"done":paused?"paused":playing?"running":"waiting",paused?"Paused":detail,
+        return new(finished?"done":paused?"paused":playing?"running":"waiting",recovering?"Auto-resume in":paused?"Paused":detail,
             (int)Math.Max(0,(seconds+999)/1000),completed,paused,PauseReason(),smart?.Passed??0,smart?.Failed??0,smart!=null,smart?.Transferred??0,smart is DepositMacro,
             (smart as Autopilot)?.Progress,jumps);
     }

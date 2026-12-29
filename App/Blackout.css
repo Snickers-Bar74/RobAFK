@@ -1,0 +1,116 @@
+@font-face{
+ font-family:Archivo;src:url("data:font/woff2;base64,/*ARCHIVO*/") format("woff2");
+ font-weight:100 900;font-stretch:62.5% 125%;font-display:swap
+}
+html.blackout,.blackout body{
+ filter:none;font-family:Archivo,"Segoe UI",sans-serif;
+ --text:#f7f7f7;--muted:#a9abad;--accent:#fff;--line:#fff3;--edge:#ffffff2b;
+ --glass:#0b0b0c;--tile:#141415;--button:#232427;--selected:#2b2c2f;
+ color:var(--text)
+}
+.blackout #sheet{background:#000}
+.blackout #sheet::after{
+ content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+ box-shadow:inset 0 0 0 1px var(--edge);z-index:4
+}
+.blackout .panel{background:transparent;border:0;box-shadow:none;padding:16px 21px 20px;backdrop-filter:none}
+.blackout :is(.panel,.surface,.steps,.pill)::before{display:none}
+.blackout header{font-weight:700;letter-spacing:0}
+.blackout .brandName{font-stretch:115%}
+.blackout .pageTitle{font-stretch:112%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.blackout header .link{color:var(--text);padding:0 8px;height:30px;border-radius:8px;font-size:13px}
+.blackout header .close{margin:0;width:26px}
+.blackout button{transition:background-color .18s,color .18s,box-shadow .18s,transform .15s,filter .18s}
+.blackout button:hover:not(:disabled){background-color:#ffffff15}
+.blackout :is(.surface,.steps,.field,.notice,.interrupted,.vTile,.vLook,.quickTimes button){
+ background:var(--glass);border:1px solid var(--line);box-shadow:none
+}
+.blackout :is(.row+.row,.route+.route,.steps>div+div,.lootControl+.lootControl,.priceItem+.priceItem,.worthRecord){border-color:var(--line)}
+.blackout :is(.info,.foot,.guide p,.runNote,.startnote,.val,.lootLegend,.vNote,.mini .tracker,.priceSize,.interrupted small){color:var(--muted)}
+.blackout :is(.foot,.foot .link,.foot button,.inline button,.refList .link,.refList small,.row small,.smart label,.tables button,.quickTimes button,.interrupted small,.worthRecord small,.worthBonus,.prices .sub,.priceItem small,.priceSize,.priceLabel,.lootUses small,.lootLegend,.lootControl output,.lootBody .lootSegments button,.vRow small,.vNote,.vLook,.vCompare,.vChoices button,.vRanges label){font-size:13px}
+.blackout :is(.foot button,.guide svg,.row>svg,.steps svg,.worth .sub b,.worth .soloPayout,.worthBonus){color:var(--text)}
+.blackout :is(.pill,.vTile,.vLook,.quickTimes button){background:var(--tile);border:0;box-shadow:inset 0 0 0 1px var(--line)}
+.blackout .primary{background:var(--button);color:#fff;box-shadow:inset 0 0 0 1px #ffffff57;font-weight:700}
+.blackout .primary:hover:not(:disabled){background:#303135}
+.blackout .switch{background:#19191a;box-shadow:inset 0 0 0 1px var(--line);flex:none}
+.blackout .switch::before{background:#aaa;transition:transform .24s cubic-bezier(.2,1.35,.35,1),background-color .2s}
+.blackout .switch[aria-checked=true]{justify-content:flex-start;background:var(--button)}
+.blackout .switch[aria-checked=true]::before{background:white;transform:translateX(16px)}
+.blackout :is(.segments,.tables){padding:4px;border-color:var(--line);background:var(--glass);box-shadow:none}
+.blackout :is(.segments,.tables) button{font-weight:600;color:var(--muted);border-radius:8px}
+.blackout :is(.segments,.tables,.vChoices) button[aria-pressed=true]{background:var(--selected);color:#fff;box-shadow:none}
+.blackout .field:focus{background:#151516}
+.blackout .visuals{--hair:var(--line);--muted:#a9abad}
+.blackout :is(.vTile,.vLook)[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px #fff;background:var(--selected)}
+.blackout .vChoices button:not(.link){padding-inline:7px;font-size:13px}
+.blackout .priceLabel{background:var(--button)}
+.blackout .priceItem{gap:7px}
+.blackout .lootControl{gap:6px}
+.blackout .worth .surface{border:0;padding:0;background:none}
+.blackout .worth .row{min-height:39px;font-size:13.5px;border-top:1px solid var(--line)}
+.blackout .worthTotal{font-stretch:118%;font-size:min(36px,calc(530px / var(--digits)));line-height:1.1;font-weight:700;margin:14px 0 5px}
+.blackout .worthPlot{display:block;height:90px}
+.blackout .worth .actions{margin-top:12px}
+.blackout .pilotPage .info + .segments{margin-top:12px}
+.blackout .worth .info{margin-top:9px}
+.blackout .pilotPage{display:flex;flex-direction:column;padding-bottom:16px}
+.blackout .pilotPage .summary{margin:20px 0 0;gap:9px;color:var(--muted);height:32px;font-size:14px}
+.blackout .roomPicker{max-width:38%;gap:3px;font-weight:550;height:32px;border-radius:7px}
+.blackout .pilotPage .summary .link{font-size:14px;font-weight:650;height:32px}
+.blackout .pilotPage .summary + :is(.guide,.progressStops,.info,.interrupted){margin-top:0;padding-top:18px}
+.blackout .pilotPage .interrupted{margin-bottom:14px}
+.blackout .pilotPage .guide{gap:13px;border:0;padding-bottom:18px}
+.blackout .guide svg{width:34px;height:34px}
+.blackout .guide b{font-weight:650}
+.blackout .guide p{margin:2px 0 0;line-height:1.35}
+.blackout .runMode{margin:0 0 6px}
+.blackout .runMode button{height:36px;font-size:13.5px}
+.blackout .runRows{padding:0}
+.blackout .runRows .row{min-height:40px;font-weight:600}
+.blackout .runNote{margin:4px 0 0}
+.blackout .pilotPage .actions{margin-top:24px}
+.blackout .pilotPage .primary{height:50px;font-size:15.5px;gap:11px}
+.blackout .pilotPage .primary kbd{font:650 12px Archivo,sans-serif;color:inherit;background:none;border:1px solid currentColor;opacity:.75;padding:3px 7px}
+.blackout .pilotPage .foot{margin:11px 0 0;gap:0}
+.blackout .pilotPage .foot button{height:28px;gap:7px;font-weight:650}
+.blackout .mini{padding:16px 21px}
+.blackout .mini .flex{gap:10px;min-height:38px}
+.blackout .mini .flex b{display:block;font-stretch:112%;white-space:normal;line-height:1.15}
+.blackout .mini small{margin-top:1px;max-width:none}
+.blackout .mini .clock{color:white;font-size:22px;font-weight:650}
+.blackout .progressStops{margin:13px 0}
+.blackout .progressStops span{height:34px;background:var(--tile);color:var(--muted);border:0;box-shadow:inset 0 0 0 1px var(--line);font-weight:700}
+.blackout .progressStops .complete{color:#0a0a0a;background:#f4f4f5}
+.blackout .progressStops .current{color:white;box-shadow:inset 0 0 0 1.5px white}
+.blackout .progressStops .growing{border:1px dashed var(--muted);box-shadow:none}
+.blackout .mini .tracker{line-height:17px;margin-inline:0}
+.blackout .mini .actions{margin-top:13px}
+.blackout .mini .pill{height:36px;font-weight:650}
+.blackout .mini kbd{font:inherit;opacity:1;padding:0;background:none;border:0;min-width:auto}
+@media(max-width:403px){
+ .blackout .panel{padding-inline:14px}
+ .blackout header{gap:6px}
+ .blackout header .link{padding-inline:5px}
+ .blackout .pilotPage .summary{font-size:13px;gap:5px}
+}
+@media(prefers-reduced-motion:reduce){
+ .blackout *,.blackout *::before,.blackout *::after{transition:none!important;animation:none!important}
+}
+
+.blackout .headline{
+ margin:40px 0 0;font-size:58px;line-height:56px;font-weight:800;font-stretch:112.5%;
+ letter-spacing:-2.4px;color:#85898f;touch-action:none
+}
+.blackout .headline span{display:block;width:max-content;margin-left:-3px}
+.blackout .headline span+span{margin-left:-2px}
+.blackout .mini .headline{margin:26px 0 23px}
+.blackout .headline .clock{font:inherit;color:inherit;letter-spacing:inherit;font-variant-numeric:tabular-nums}
+.blackout .live .flex .overflow{flex:1}
+.blackout .live .flex em{display:none}
+.blackout .live .flex b{max-width:none}
+.blackout .live .flex .close{flex:none}
+.blackout .mini .headline+.progressStops{margin-top:0}
+@media(max-height:570px){
+ .blackout .pilotPage .headline{margin-top:18px;font-size:46px;line-height:45px}
+ .blackout .pilotPage .summary{margin-top:10px}
+}

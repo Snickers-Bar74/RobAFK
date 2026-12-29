@@ -4,7 +4,7 @@ namespace RobAFK;
 
 internal sealed record WorthPoint(DateTimeOffset At,Balances Values,bool Manual,long? Eligible=null)
 {
-    public long? SoloPayout=>Eligible is long loot?SoloTotal.Estimate(Values.Total,loot):null;
+    public long? SoloPayout=>Eligible is long loot?SoloTotal.Estimate(loot):null;
 }
 internal sealed record WorthHistory(bool Enabled,WorthPoint[] Points)
 {
@@ -70,28 +70,29 @@ sealed partial class Popup
         }
     }
 
-    void SendWorth()=>Post(new{type="worth",worth,worthWarning});
-    void SaveWorth(WorthHistory next)
+    void SendWorth(bool manualSaved=false)=>Post(new{type="worth",worth,worthWarning,manualSaved});
+    void SaveWorth(WorthHistory next,bool manualSaved=false)
     {
         if(worthWarning.Length>0 && File.Exists(worthFile))
             File.Copy(worthFile,worthFile+"."+DateTime.UtcNow.Ticks+".bak");
         next.Save(worthFile);
         worth=next;
         worthWarning="";
-        SendWorth();
+        SendWorth(manualSaved);
     }
 
     void WorthAction(JsonElement msg)
     {
         scan=new();
-        var next=msg.GetProperty("op").GetString() switch
+        var op=msg.GetProperty("op").GetString();
+        var next=op switch
         {
             "toggle"=>worth with{Enabled=msg.GetProperty("enabled").GetBoolean()},
             "clear"=>new WorthHistory(false,[]),
             "add"=>ManualSnapshot(msg),
             _=>throw new InvalidDataException("Unknown net worth action.")
         };
-        SaveWorth(next);
+        SaveWorth(next,manualSaved:op=="add");
     }
 
     WorthHistory ManualSnapshot(JsonElement msg)

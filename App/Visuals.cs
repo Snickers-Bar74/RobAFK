@@ -198,7 +198,7 @@ sealed partial class Popup
         if(!Busy&&(preview!=null||pixels!=null||visuals?.Colour is {} tone&&tone!=Colour.Original))
         {
             var foreground=Input.GetForegroundWindow();
-            if(preview!=null&&foreground==Handle)monitor=Screen.FromControl(this).Bounds;
+            if(preview!=null&&foreground==Handle)monitor=Screen.FromRectangle(PanelBounds).Bounds;
             if(foreground!=lastForeground)
             {
                 visualTarget=Input.ForegroundGame(foreground);

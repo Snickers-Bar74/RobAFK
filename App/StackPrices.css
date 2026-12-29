@@ -19,8 +19,7 @@
 .priceItem b{flex:none}
 .priceList{height:250px;max-height:none}
 .priceStyle{min-height:36px;margin-top:6px;font-size:13px}
-.priceExample{padding:2px 7px;border-radius:6px;border:1px solid #947eb3;background:linear-gradient(#231e2c,#0a0d12);font:700 12px "Segoe UI",sans-serif}
-.priceExample b{color:#ceabff}
+.priceExample{font:800 13.5px "Segoe UI Black","Segoe UI",sans-serif;color:#b79cf6;-webkit-text-stroke:3px #0a0b0d;paint-order:stroke fill}
 html:has(.prices),body:has(.prices){filter:none}
 .lootMark{display:inline-block;color:#62eaf4;vertical-align:-2px;flex:none;margin-right:5px}
 .lootFind{position:relative}
@@ -34,7 +33,7 @@ html:has(.prices),body:has(.prices){filter:none}
 .priceStyle .link{padding:7px 0}
 .lootPreview{display:block;width:100%;height:74px;object-fit:contain;margin:15px 0 7px;background:#101010}
 .lootLegend{display:flex;font-size:12px;align-items:center;color:#c4c4c4;margin:0 1px 14px}
-.lootLegend i{width:12px;height:12px;border:1.5px solid #ffd46a;border-radius:3px;margin:0 6px 0 16px}
+.lootLegend i{width:6px;height:6px;background:#ffd46a;border-radius:50%;margin:0 6px 0 16px}
 .lootEditor .lootSegments{margin:0}
 .lootEditor .lootSegments button{height:30px;font-size:13px}
 .lootBody{margin-top:13px;padding:0 2px;min-height:254px}

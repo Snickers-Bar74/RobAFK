@@ -38,7 +38,7 @@ internal static class StackTests
         var solo=StackReader.Read(frame,book)!.Totals.Single();
         check(solo.VisibleOnly&&solo.Base==18000&&solo.Payout==27000,"an unreadable heading falls back to visible stacks only");
         check(StackReader.Read(frame,book with{Overlay=new(){Solo=false}})!.Totals.Length==0,"solo overlay can be disabled");
-        check(SoloTotal.Estimate(101,101)==152,"half-dollar solo estimates round up once");
+        check(SoloTotal.Estimate(101)==152,"half-dollar solo estimates round up once");
         var matches=new StackMatches();
         var size=new System.Drawing.Size(1920,1080);
         var bag=new BagLocation(Viewport.Options(size,size).Single(),716,192);
@@ -94,7 +94,7 @@ internal static class StackTests
         {
             using var scaled=frame.Resize(new OpenCvSharp.Size(width,width*9/16));
             var result=StackReader.Read(scaled,PriceBook.Default);
-            if(result==null||!result.Totals.Select(t=>t.Payout).SequenceEqual(new long[]{2259000,807158}))
+            if(result==null||!result.Totals.Select(t=>t.Payout).SequenceEqual(new long[]{2259000,777000}))
                 throw new Exception($"Solo estimates differ at {width}px");
             if(!Header(scaled)||result==null||result.Unknown.Length!=0||result.Tags.Length!=51||
                 result.Tags.Where(t=>t.Slot.Left>width*1100/1920).Sum(t=>t.Value)!=548158||
@@ -120,7 +120,7 @@ internal static class StackTests
                 var again=StackReader.Read(composited,PriceBook.Default)!;
                 if(!result.Tags.SequenceEqual(again.Tags)||!result.Totals.Select(t=>t.Payout).SequenceEqual(again.Totals.Select(t=>t.Payout)))
                     throw new Exception($"Overlay changed recognition at {width}px, size={options.Size}, full={full}");
-                if(width==1280&&options.Size==12)
+                if(width==1280&&options.Size==13.5f)
                 {
                     using var grid=display.Clone(new Rectangle(390,85,670,510),display.PixelFormat);
                     var small=Path.Combine(Path.GetTempPath(),"RobAFK-720-"+full+"-"+Guid.NewGuid()+".png");

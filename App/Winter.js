@@ -23,31 +23,43 @@ const winter=(()=>{
  root.style.setProperty('--snow-far',layer(121,.82));
  const sky='<div class="winterSky" aria-hidden="true"><div class="flurry"></div></div>';
  const prefs=()=>screen==='settings'&&draft?draft:db;
+ const theme=p=>['blackout','winter','classic'].includes(p.theme)?p.theme:p.winter===false?'classic':'blackout';
  function apply(){
   const p=prefs();
-  root.classList.toggle('winter',!!p?.winter);
-  root.classList.toggle('snowfall',!!p?.winter&&!!p?.snowfall);
+  const name=theme(p);
+  root.classList.toggle('blackout',name==='blackout');
+  root.classList.toggle('winter',name==='winter');
+  root.classList.toggle('snowfall',name!=='classic'&&p.snowfall!==false);
   root.dataset.page=screen;
  }
- function decorate(){
-  if(screen==='mini'||screen==='snapshot')return;
-  $('app').firstElementChild?.insertAdjacentHTML('afterbegin',sky);
+ // Rebuilding the panel used to rewind both snow layers on every refresh.
+ function phases(){
+  return document.querySelector('.flurry')?.getAnimations({subtree:true})
+   .map(animation=>animation.currentTime);
  }
- function edit(){draft={winter:db.winter,snowfall:db.snowfall}}
+ function decorate(panel){panel.insertAdjacentHTML('afterbegin',sky)}
+ function restore(times){
+  if(times?.length)document.querySelector('.flurry')?.getAnimations({subtree:true})
+   .forEach((animation,i)=>{if(times[i]!=null)animation.currentTime=times[i]});
+ }
+ function edit(){draft={theme:theme(db),winter:theme(db)!=='classic',snowfall:db.snowfall!==false}}
  function choices(){
   return '<div class="weatherSettings"><div class="segments" role="group" aria-label="Popup theme">'+
-   active(btn('winter:classic','Classic',''),!draft.winter)+active(btn('winter:scene',flake+'Winter',''),draft.winter)+
+   active(btn('winter:blackout','Blackout',''),draft.theme==='blackout')+
+   active(btn('winter:scene',flake+'Winter',''),draft.theme==='winter')+
+   active(btn('winter:classic','Classic',''),draft.theme==='classic')+
    '</div><div class="row weatherRow">'+flake+'Falling snow<em></em>'+tog('winter:snow',draft.snowfall,'Falling snow')+'</div></div>';
  }
  function update(key){
   if(key==='snow')draft.snowfall=!draft.snowfall;
-  else draft.winter=key==='scene';
+  else {draft.theme=key==='scene'?'winter':key;draft.winter=key!=='classic'}
   apply();
   // Preserve any unsaved shortcut selections while previewing a theme.
   const controls=document.querySelector('.weatherSettings');
   controls.outerHTML=choices();
+  snow.update();
   document.querySelector('[data-act="winter:'+key+'"]')?.focus({preventScroll:true});
  }
- return {apply,decorate,edit,choices,update,selection:()=>draft,
-  extra:key=>db?.winter?icon(key,key==='play'?14:15):''};
+ return {apply,phases,decorate,restore,edit,choices,update,selection:()=>draft,
+  extra:key=>theme(db)!=='classic'?icon(key,key==='play'?14:15):''};
 })();

@@ -3,7 +3,7 @@ const priceUI=(()=>{
  const tiers=['All rarities','Common','Uncommon','Epic','Legendary','Exotic'];
  let duplicate=new Set(),sets={},members=new Map(),collection='',hidden=false;
  let draft,full,tab='Labels',seq=0,timer,preview='';
- const mark='<svg aria-hidden="true" class="lootMark" width="12" height="15" viewBox="0 0 12 15"><path fill="currentColor" d="M1 1h10v13l-5-3.4L1 14Z"/></svg>';
+ const mark='<svg aria-hidden="true" class="lootMark" width="15" height="15" viewBox="0 0 21 21"><path fill="currentColor" d="M0 0h18q3 0 3 3v18Z"/><path stroke="#04252a" stroke-width="2" fill="none" d="m11 6 3 2 4-4"/></svg>';
  const listSets=(value,overlay=false)=>Object.entries({...overlay?{Off:'Off',All:'All collections'}:{'':'All items',All:'All collections'},
   ...Object.fromEntries(Object.keys(sets).map(name=>[name,name]))}).map(([v,label])=>'<option value="'+esc(v)+'" '+(value===v?'selected':'')+'>'+esc(label)+'</option>').join('');
  const buttons=(id,options,current)=>'<div class="segments lootSegments">'+options.map(v=>active(btn('price:'+id+':'+v,v,''),v===current)).join('')+'</div>';
@@ -78,8 +78,8 @@ const priceUI=(()=>{
   query=$('priceQuery').value;tier=$('priceTier').value;position=0;
   $('priceList').innerHTML=results();$('priceList').scrollTop=0;
  });
- const palette={common:'#F5F5F5',uncommon:'#86E6A8',epic:'#CEABFF',legendary:'#FFCB6E',exotic:'#FF7F7F'};
- const styles={Minimal:[10,55,'Left',false],Compact:[12,100,'Center',false],Detailed:[15,95,'Center',true]};
+ const palette={common:'#D9DDE1',uncommon:'#63D98F',epic:'#B79CF6',legendary:'#F4C452',exotic:'#FF6B63'};
+ const styles={Minimal:[10,55,'Left',false],'Plain ink':[13.5,100,'Left',false],Detailed:[15,95,'Center',true]};
  function requestPreview(){
   clearTimeout(timer);
   const n=++seq;
@@ -87,7 +87,7 @@ const priceUI=(()=>{
  }
  function control(label,widget){return '<div class="lootControl"><span>'+label+'</span><em></em>'+widget+'</div>'}
  function slider(key,label,min,max,unit){
-  return control(label,'<input type="range" aria-label="'+label+'" min="'+min+'" max="'+max+'" value="'+draft[key]+'" data-loot="'+key+'">'+
+  return control(label,'<input type="range" step="'+(key==='size'?.5:1)+'" aria-label="'+label+'" min="'+min+'" max="'+max+'" value="'+draft[key]+'" data-loot="'+key+'">'+
    '<output id="out-'+key+'">'+draft[key]+unit+'</output>');
  }
  function dollars(key,label){
@@ -100,13 +100,13 @@ const priceUI=(()=>{
    body=buttons('preset',Object.keys(styles),preset)+
     control('Display',buttons('display',['Stack total','Per slot'],draft.perSlot?'Per slot':'Stack total'))+
     control('Position',buttons('align',['Left','Center','Right'],draft.align))+
-    slider('size','Font size',10,15,' px')+slider('opacity','Background',35,100,'%')+
+    slider('size','Font size',10,15,' px')+slider('opacity','Outline opacity',35,100,'%')+
     control('Full amounts',tog('price:flip:full',full,'Full amounts'))+
     control('Solo sale total (+50%)',tog('price:flip:solo',draft.solo,'Solo sale total (+50%)'));
   }else if(tab==='Highlights'){
    body=control(mark+'Collection items','<select class="field" aria-label="Mark collection items" data-loot="collection">'+listSets(draft.collection,true)+'</select>')+
-    '<p class="sub">Bookmarks stay visible below the price minimum.</p>'+
-    dollars('minimum','Minimum per slot')+dollars('highlight','Gold outline from')+
+    '<p class="sub">Folded corners stay visible below the price minimum.</p>'+
+    dollars('minimum','Minimum per slot')+dollars('highlight','Gold dot from')+
     '<p class="sub">Both use dollars per occupied slot. Set either to 0 to turn it off.</p>'+
     control('Pulse on Exotic items',tog('price:flip:pulse',draft.pulse,'Pulse on Exotic items'));
   }else{
@@ -117,7 +117,7 @@ const priceUI=(()=>{
   }
   return panel(chromeBar('Customize overlay')+
    '<img class="lootPreview" id="lootPreview" alt="Sample inventory with your current labels" '+(preview?'src="'+preview+'"':'')+'>'+
-   '<div class="lootLegend">'+mark+'Collection <i></i> High value<em></em>Sample inventory</div>'+
+   '<div class="lootLegend">'+mark+'Collection <i></i> High value<em></em>Price by rarity</div>'+
    buttons('tab',['Labels','Highlights','Colors'],tab)+
    '<div class="lootBody">'+body+'</div>'+
    '<p class="sub lootHelp">Press <kbd>Ctrl + Shift + H</kbd> in game to hide or show labels.</p>'+
@@ -162,7 +162,7 @@ const priceUI=(()=>{
    '<select class="field" id="priceTier" aria-label="Filter by rarity">'+tiers.map(t=>'<option '+(tier===t?'selected':'')+'>'+t+'</option>').join('')+'</select></div>'+
    '<div class="lootFind">'+mark+'<select id="priceCollection" class="field" aria-label="Filter by collection">'+listSets(collection)+'</select></div>'+
    '<div class="priceList" id="priceList">'+results()+'</div>'+
-   '<p class="sub">A bookmark means an item can be turned in. Choose an item to see the required quantities.</p>'+
+   '<p class="sub">A folded corner means an item can be turned in. Choose an item to see the required quantities.</p>'+
    actions(btn('price:refresh','Refresh list'),main(book.enabled?'hide':'price:toggle',book.enabled?'Hide popup':'Enable overlay')),'prices');
  }
  function action(key){

@@ -72,10 +72,9 @@ internal static class BagReplay
         using var painted=Cv2.ImRead(result);
         foreach(var tag in marked)
         {
-            int x=tag.Slot.Left-951,y=tag.Slot.Bottom-94;
-            var bookmark=painted.At<Vec3b>(y-13,x+16);
-            var outline=painted.At<Vec3b>(y-28,x+1);
-            if(bookmark.Item0-bookmark.Item2<90||outline.Item0-outline.Item2<45)
+            int x=tag.Slot.Right-951,y=tag.Slot.Top-94;
+            var fold=painted.At<Vec3b>(y+2,x-12);
+            if(fold.Item0-fold.Item2<90)
                 throw new Exception("Missing cyan marker on "+tag.Rate.Name);
         }
         using var updated=frame.Clone();

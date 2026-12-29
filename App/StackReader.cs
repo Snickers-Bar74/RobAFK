@@ -18,6 +18,7 @@ internal record ItemRate(string Id,string Name,string Tier,int Price,int Max,str
 
 internal record PriceBook(bool Enabled,ItemRate[] Items,bool FullAmounts=false)
 {
+    public int LabelVersion=>1;
     public LootOptions Overlay {get;init;}=new();
 
     // Base inventory values, without buyer bonuses. See README for sources.
@@ -49,7 +50,8 @@ internal record PriceBook(bool Enabled,ItemRate[] Items,bool FullAmounts=false)
     public static PriceBook Load(string file)
     {
         if(!File.Exists(file))return Default;
-        var saved=JsonSerializer.Deserialize<PriceBook>(File.ReadAllBytes(file),Storage.Json);
+        using var json=JsonDocument.Parse(File.ReadAllBytes(file));
+        var saved=json.RootElement.Deserialize<PriceBook>(Storage.Json);
         if(saved?.Items==null || saved.Items.Length>Default.Items.Length+64 ||
             saved.Items.Any(r=>r==null||string.IsNullOrEmpty(r.Id)||
                 (r.Custom?!Guid.TryParseExact(r.Id[6..],"N",out _):!Default.Items.Any(i=>i.Id==r.Id))||
@@ -66,6 +68,7 @@ internal record PriceBook(bool Enabled,ItemRate[] Items,bool FullAmounts=false)
         }
         var overlay=saved.Overlay??new();
         overlay.Validate();
+        if(!json.RootElement.TryGetProperty("labelVersion",out _))overlay=overlay.UpgradeLabels();
         return new(saved.Enabled,items.ToArray(),saved.FullAmounts){Overlay=overlay};
     }
 

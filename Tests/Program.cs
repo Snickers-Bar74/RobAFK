@@ -13,7 +13,7 @@ static class Test
     static void Engine(){
         var legacy=System.Text.Json.JsonSerializer.Deserialize<Library>(
             """{"routes":[],"active":0,"afk":false,"keys":[1,2,3,4,5],"jump":"Space","version":1}""",Storage.Json);
-        Assert(legacy is {Winter:true,Snowfall:true} && legacy.Keys[0]==1,"existing profiles get winter without losing hotkeys");
+        Assert(legacy is {Winter:true,Snowfall:true} && legacy.Keys[0]==1,"legacy profiles preserve shortcut and snowfall preferences");
         var rec=new Recorder(true);
         rec.Press("W",true,0);rec.Press("E",true,100);rec.Press("E",true,104);
         rec.Move(4,-6,130);rec.Move(7,8,132);
@@ -49,6 +49,11 @@ static class Test
         loop=new Runner(r with{Delay=900},0,()=>focus,log.Add,true,"Space",cutoff:DateTimeOffset.Now.AddHours(1),idle:()=>idle);
         loop.Tick(10);focus=true;loop.Tick(250);
         Assert(loop.Read(250).Message.StartsWith("ROB RUN is focused.")&&loop.Read(250).Paused,"restoring focus updates the pause explanation");
+        Assert(loop.Read(250) is {Detail:"Auto-resume in",Seconds:300},"show idle recovery instead of the frozen route delay");
+        idle=300000;
+        Assert(loop.Read(1250).Seconds==4,"an idle desktop still requires five seconds of stable focus");
+        idle=30000;
+        Assert(loop.Read(1500).Seconds==270,"new activity resets the displayed recovery deadline");
         idle=299999;loop.Tick(300000);
         Assert(loop.Read(300000).Paused&&log.Count==0,"no overnight inputs while user is active");
         idle=300000;loop.Tick(300001);
@@ -68,6 +73,10 @@ static class Test
     }
     [STAThread]
     static int Main(string[] args){
+        if(args is ["--simulate"]){
+            try{Engine();FarmingSimulation.Run(Assert);return 0;}
+            finally{Directory.Delete(dir,true);}
+        }
         if(args.Length>0&&args[0]=="--displays"){
             try{DisplayTests.Run(dir,Assert,args.ElementAtOrDefault(1));return 0;}
             catch(Exception e){Console.WriteLine(e);return 1;}
@@ -127,13 +136,15 @@ static class Test
         StackTests.Run(dir,Assert);
         WorthTests.Run(dir,Assert);
         Engine();
+        FarmingSimulation.Run(Assert);
         SmartTests.Run(Assert);
         VisualTests.Run(dir,Assert);
-        if(!args.Contains("--window"))return 0;
+        bool popupOnly=args.Contains("--popup-only");
+        if(!popupOnly&&!args.Contains("--window"))return 0;
         Environment.SetEnvironmentVariable("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
             "--disable-gpu --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling");
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2); Application.EnableVisualStyles();
-        VisualTests.Overlay(Assert);
+        if(!popupOnly)VisualTests.Overlay(Assert);
         using var signal=new AutoResetEvent(false);
         var game=new SimulatedGame();
         using var app=new Popup(signal,dir,game);
@@ -156,15 +167,33 @@ static class Test
                 throw new Exception("Timeout "+test+" "+(w.CoreWebView2!=null?await Eval("document.body.innerText"):"no webview"));
             }
             async Task Snap(string name){
-                if(args.Contains("--no-previews"))return;
-                using var image=File.Create(Path.Combine(dir,name+".png"));
+                if(popupOnly||args.Contains("--no-previews"))return;
+                await Until("!snow.moving && !$('frame').getAnimations().length");
+                await Eval("document.activeElement?.blur()"); // scripted clicks count as keyboard use
+                using var image=new MemoryStream();
                 await w.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,image)
                     .WaitAsync(TimeSpan.FromSeconds(10));
+                image.Position=0;
+                using var full=new Bitmap(image);
+                int height=Math.Min(full.Height,app.PanelBounds.Height);
+                using var crop=full.Clone(new Rectangle(0,full.Height-height,full.Width,height),full.PixelFormat);
+                crop.Save(Path.Combine(dir,name+".png"),System.Drawing.Imaging.ImageFormat.Png);
             }
             try{
                 Console.WriteLine("Captures "+dir);
                 await Until("!!document.querySelector('[data-act=farm]')",15000);
                 await Task.Delay(350);await Snap("first");
+                var viewport=app.Size;
+                Assert(await Eval("document.documentElement.matches('.blackout.snowfall') && document.querySelector('h1').textContent==='Let it grow' && document.fonts.check('800 58px Archivo')")=="true",
+                    "Blackout opens with the embedded font and the small live headline");
+                await Eval("kind='pilot';status={phase:'running',seconds:103,completed:0,detail:'Table 4 · navigating',pilot:{tables:6,collected:7,active:4,carrying:true,growing:0}};go('mini')");
+                await Until("!snow.moving && !!document.querySelector('.mini')");
+                await Snap("strip");
+                Assert(app.Size==viewport&&app.PanelBounds.Height<viewport.Height/2&&app.Region?.IsVisible(10,10)==false,
+                    "a run shrinks the visible panel and releases desktop hit testing above it");
+                await Eval("go('pilot')");
+                await Click("settings");await Click("winter:scene");await Click("saveSettings");
+                await Until("screen==='pilot'&&document.documentElement.matches('.winter.snowfall')");
                 Assert(await Eval("document.documentElement.matches('.winter.snowfall') && (matchMedia('(prefers-reduced-motion: reduce)').matches ? getComputedStyle(document.querySelector('.flurry'),'::before').animationName==='none' : getComputedStyle(document.querySelector('.flurry'),'::before').animationName==='winter-drift')")=="true",
                     "winter scene follows the system motion preference");
                 Assert(await Eval("getComputedStyle(document.querySelector('.primary')).backgroundImage.includes('rgb(168, 230, 255)')")=="true",
@@ -173,12 +202,26 @@ static class Test
                     "the snow cap leaves the farming button clickable");
                 app.Hide();
                 await Until("getComputedStyle(document.querySelector('.flurry'),'::before').animationPlayState==='paused'");
+                Assert(await Eval("""
+                    (()=>{
+                      const layers=document.querySelector('.flurry').getAnimations({subtree:true});
+                      const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+                      if(layers.length!==(reduced?0:2))return false;
+                      layers.forEach((layer,i)=>layer.currentTime=1234+i*500);
+                      render();
+                      const times=winter.phases();
+                      return times.length===layers.length&&times.every((t,i)=>Math.abs(t-(1234+i*500))<1);
+                    })()
+                    """)=="true","refresh preserves both snow layers and respects reduced motion");
                 app.Show();
                 await Until("getComputedStyle(document.querySelector('.flurry'),'::before').animationPlayState==='running'");
                 Assert(await Eval("document.body.innerText.includes('Six tables') && document.body.innerText.includes('Stand in your usual corner') && document.querySelectorAll('.primary').length===1")=="true"&&game.Log.Count==0,
                     "clean profile opens the built-in room without sending input");
                 Assert(await Eval("!document.querySelector('[data-act=switchStart]') && document.body.innerText.includes('Start farming')")=="true"&&game.Log.Count==0,
                     "corner starts need no position selector");
+                await Click("settings");await Click("winter:blackout");await Click("saveSettings");
+                await Until("screen==='pilot'&&blackout()");
+                Assert(new Storage(dir).Load().Theme=="blackout","Blackout selection persists");
                 await Click("worth:open");await Snap("net-worth-empty");
                 await Click("price:toggle");
                 await Click("price:open");await Snap("stack-prices");
@@ -234,7 +277,7 @@ static class Test
                 await Eval("$('excludedValue').value='25,000'");
                 await Click("worth:save");
                 await Until("document.body.innerText.includes('$2,054,158')");
-                Assert(await Eval("document.querySelector('.soloPayout').textContent==='$3,068,737'")=="true","manual solo sale estimate excludes cash from the bonus");
+                Assert(await Eval("document.querySelector('.soloPayout').textContent==='$3,043,737'")=="true","manual solo sale estimate excludes cash entirely");
                 foreach(int amount in new[]{606000,610000,599200,675000,700300,698500,780000})
                 {
                     await Click("worth:add");
@@ -244,6 +287,7 @@ static class Test
                 await Snap("net-worth");
                 Assert(await Eval("document.querySelectorAll('.worthPlot circle').length===8 && document.body.innerText.includes('+$231,842')")=="true","chart and change agree with manual entries");
                 await Click("worth:history");await Snap("net-worth-history");
+                Assert(await Eval("document.querySelector('.worthBonus').textContent==='Solo $3,391,500 · +$1,130,500 bonus'")=="true","history bonus uses only qualifying loot");
                 await Click("worth:clear");await Click("back");
                 Assert(await Eval("document.querySelectorAll('.worthRecord').length===8")=="true","cancel keeps net worth snapshots");
                 await Click("worth:clear");await Click("yes");
@@ -319,7 +363,7 @@ static class Test
                 Assert(await Eval("!document.documentElement.matches('.winter,.snowfall') && document.querySelector('[data-field=key0]').value==='F2'")=="true",
                     "theme preview preserves edited shortcuts");
                 await Click("back");
-                Assert(await Eval("screen==='pilot' && document.documentElement.matches('.winter.snowfall')")=="true","back discards the theme preview and returns to the room");
+                Assert(await Eval("screen==='pilot' && document.documentElement.matches('.blackout.snowfall')")=="true","back discards the theme preview and returns to the room");
                 await Click("settings");await Click("winter:classic");await Click("saveSettings");
                 await Until("screen==='pilot' && !document.documentElement.matches('.winter')");
                 await Snap("classic");
@@ -330,6 +374,8 @@ static class Test
                 Assert(new Storage(dir).Load() is {Winter:true,Snowfall:false},"winter can be saved without snow");
                 await Click("settings");await Click("winter:snow");await Click("saveSettings");
                 await Until("screen==='pilot' && document.documentElement.matches('.winter.snowfall')");
+                await Click("settings");await Click("winter:blackout");await Click("saveSettings");
+                await Until("screen==='pilot'&&blackout()");
                 await Eval("kind='pilot';status={phase:'paused',paused:true,detail:'Paused',seconds:5,message:'Start · Two different route positions still match. Set this corner or face Harvest and choose Resume.',pilot:{tables:6,collected:0,growing:0,locating:true,canSetStart:true}};go('mini')");
                 await Until("!!document.querySelector('[data-act=setStart]')");
                 await Snap("corner");

@@ -17,7 +17,7 @@ internal static class LootPreview
         void Example(string key,int col,int count,Action<Graphics> draw)
         {
             var item=book.Items.Single(i=>i.Key==key);
-            var slot=new Rectangle(2+76*col,2,76*item.Cols-2,74);
+            var slot=new Rectangle(3+76*col,3,76*item.Cols-4,72);
             tags.Add(new(slot,count,item));
             using var path=new GraphicsPath();
             path.AddRoundedRectangle(slot,new Size(5,5));
@@ -26,7 +26,7 @@ internal static class LootPreview
                 Color.FromArgb(accent.R/3,accent.G/3,accent.B/3),90f);
             g.FillPath(bg,path);
             var state=g.Save();
-            g.TranslateTransform(slot.X+slot.Width/2,slot.Y+38);
+            g.TranslateTransform(slot.X+slot.Width/2,slot.Y+37);
             draw(g);
             g.Restore(state);
             if(count>1)

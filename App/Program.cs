@@ -62,7 +62,7 @@ sealed partial class Popup:Form
     static readonly JsonSerializerOptions Json=Storage.Json;
     readonly Storage storage;
     readonly EventWaitHandle signal;
-    readonly WebView2 web=new(){Dock=DockStyle.Fill,DefaultBackgroundColor=Color.Black};
+    readonly WebView2 web=new(){Dock=DockStyle.Fill,DefaultBackgroundColor=Color.Transparent};
     readonly NotifyIcon tray=new();
     readonly System.Windows.Forms.Timer timer=new(){Interval=50};
     readonly HashSet<int> bound=[];
@@ -109,8 +109,6 @@ sealed partial class Popup:Form
     static long Now=>Stopwatch.GetElapsedTime(0,Stopwatch.GetTimestamp()).Ticks/TimeSpan.TicksPerMillisecond;
     bool Busy=>pending!=null || capture!=null || run!=null || request!=null;
 
-    [DllImport("user32.dll")]static extern bool ReleaseCapture();
-    [DllImport("user32.dll")]static extern nint SendMessage(nint h,int m,nint w,nint l);
     public Popup(EventWaitHandle signal):this(signal,Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"RobAFK"),new RobRun()){}
     protected override bool ShowWithoutActivation=>checking || Busy || game is not RobRun || StartOneTrip||EndAt!=null;
     internal Popup(EventWaitHandle signal,string folder,IGame game,bool checking=false)
@@ -137,7 +135,10 @@ sealed partial class Popup:Form
         ShowInTaskbar=false;TopMost=true;BackColor=Color.Black;
         AutoScaleMode=AutoScaleMode.None;
         var area=Screen.FromPoint(Cursor.Position).WorkingArea;
-        Bounds=new(area.Right-436,area.Bottom-495,408,460);
+        Bounds=new(area.Right-436,area.Top-35,408,area.Height);
+        Region=new Region(Rectangle.Empty);
+        DpiChanged+=(_,_)=>BeginInvoke(RefreshPanel);
+        SetupPanel();
         Controls.Add(web);
         var menu=new ContextMenuStrip();
         menu.Items.Add("Open RobAFK",null,(_,_)=>Reveal());
@@ -168,11 +169,16 @@ sealed partial class Popup:Form
                 using var winter=Assembly.GetExecutingAssembly().GetManifestResourceStream("RobAFK.Winter.jpg")!;
                 byte[] background=new byte[checked((int)winter.Length)];
                 winter.ReadExactly(background);
+                using var archivo=Assembly.GetExecutingAssembly().GetManifestResourceStream("RobAFK.Archivo.woff2")!;
+                byte[] font=new byte[checked((int)archivo.Length)];
+                archivo.ReadExactly(font);
                 var styles=Resource("Visuals.css")+Resource("NetWorth.css")+Resource("StackPrices.css")+
                     Resource("Winter.css").Replace("/*SCENE*/",Convert.ToBase64String(background))
-                        .Replace("/*CAP*/",Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(Resource("Snowcap.svg"))));
+                        .Replace("/*CAP*/",Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(Resource("Snowcap.svg"))))+
+                    Resource("Blackout.css").Replace("/*ARCHIVO*/",Convert.ToBase64String(font));
                 var script=Resource("Popup.js").Replace("/*WORTH_JS*/",Resource("NetWorth.js")+Resource("StackPrices.js"))
-                    .Replace("/*VISUALS_JS*/",Resource("Visuals.js")).Replace("/*WINTER_JS*/",Resource("Winter.js"));
+                    .Replace("/*VISUALS_JS*/",Resource("Visuals.js")).Replace("/*WINTER_JS*/",Resource("Winter.js"))
+                    .Replace("/*SNOW_JS*/",Resource("Snow.js")).Replace("/*MOTION_JS*/",Resource("Motion.js"));
                 core.NavigateToString(Resource("Popup.html").Replace("/*VISUALS_CSS*/",styles).Replace("/*APP_JS*/",script));
             }catch(Exception e){if(!checking)MessageBox.Show(e.Message,"RobAFK could not open");quitting=true;Close();}
         };
@@ -190,26 +196,6 @@ sealed partial class Popup:Form
         if(ready&&!quitting)web.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(value,Json));
     }
     void Error(string message){Post(new{type="error",message});if(!Visible)Reveal();}
-    void Reveal(){Show();if(!Busy&&!checking&&game is RobRun)Activate();}
-    void Toggle(){if(Visible)Hide();else Reveal();}
-    void SizeTo(int cssHeight)
-    {
-        double scale=DeviceDpi/96d;
-        var a=Screen.FromControl(this).WorkingArea;
-        int w=Math.Min(a.Width,(int)Math.Ceiling(408*scale));
-        int h=Math.Clamp((int)Math.Ceiling(cssHeight*scale),50,a.Height);
-        var bottom=Bottom;
-        var right=Right;
-        Bounds=new(Math.Clamp(right-w,a.Left,a.Right-w),Math.Clamp(bottom-h,a.Top,a.Bottom-h),w,h);
-        KeepRoomVisible();
-        using var path=new System.Drawing.Drawing2D.GraphicsPath();
-        int d=Math.Min(h,(int)(46*scale));
-        path.AddArc(0,0,d,d,180,90);path.AddArc(w-d,0,d,d,270,90);
-        path.AddArc(w-d,h-d,d,d,0,90);path.AddArc(0,h-d,d,d,90,90);
-        path.CloseFigure();
-        Region=new Region(path);
-    }
-
     void Bind(int id)
     {
         if(game is not RobRun)return;
@@ -285,11 +271,12 @@ sealed partial class Popup:Form
                         }
                     }
                     break;
-                case "size":SizeTo(msg.GetProperty("height").GetInt32());break;
-                case "hide":Hide();if(Busy)game.Activate();break;
-                case "drag":
-                    if(Busy){manualPosition=true;restoreCorner=null;}
-                    ReleaseCapture();SendMessage(Handle,0xA1,2,0);break;
+                case "size":
+                    int height=msg.GetProperty("height").GetInt32();
+                    SizeTo(height,msg.TryGetProperty("reach",out var reach)?reach.GetInt32():height);
+                    break;
+                case "hide":Dismiss();if(Busy)game.Activate();break;
+                case "drag":BeginDrag();break;
                 case "prices" when !Busy:ChangePrices(msg);break;
                 case "worth" when !Busy:WorthAction(msg);break;
                 case "visualScene" when !Busy:
@@ -560,6 +547,7 @@ sealed partial class Popup:Form
     }
     protected override void WndProc(ref Message m)
     {
+        if(m.Msg==0x007E && ready)BeginInvoke(RefreshPanel); // WM_DISPLAYCHANGE
         if(m.Msg==0x0312){Shortcut((int)m.WParam-100);return;}
         if(m.Msg==0xff)
         {
@@ -571,7 +559,7 @@ sealed partial class Popup:Form
     }
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        if(!quitting && e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Hide();return;}
+        if(!quitting && e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Dismiss();return;}
         quitting=true;StopWatching();timer.Stop();
         ReleaseVisuals();
         StayAwake(false);

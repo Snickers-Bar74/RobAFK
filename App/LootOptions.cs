@@ -22,18 +22,35 @@ internal sealed record LootOptions
 {
     public bool PerSlot {get;init;}
     public bool Solo {get;init;}=true;
-    public int Size {get;init;}=12;
+    public float Size {get;init;}=13.5f;
     public int Opacity {get;init;}=100;
-    public string Align {get;init;}="Center";
+    public string Align {get;init;}="Left";
     public int Minimum {get;init;}
-    public int Highlight {get;init;}=50000;
+    public int Highlight {get;init;}
     public bool Pulse {get;init;}
     public string Collection {get;init;}="All";
-    public string Common {get;init;}="#F5F5F5";
-    public string Uncommon {get;init;}="#86E6A8";
-    public string Epic {get;init;}="#CEABFF";
-    public string Legendary {get;init;}="#FFCB6E";
-    public string Exotic {get;init;}="#FF7F7F";
+    public string Common {get;init;}="#D9DDE1";
+    public string Uncommon {get;init;}="#63D98F";
+    public string Epic {get;init;}="#B79CF6";
+    public string Legendary {get;init;}="#F4C452";
+    public string Exotic {get;init;}="#FF6B63";
+
+    // Upgrade the previous stock appearance without discarding personal
+    // prices, filters, palette edits or user-selected highlight thresholds.
+    internal LootOptions UpgradeLabels()
+    {
+        var defaults=new LootOptions();
+        bool stock=Size==12&&Align=="Center"&&Opacity==100;
+        return this with {
+            Size=stock?defaults.Size:Size,Align=stock?defaults.Align:Align,
+            Highlight=Highlight==50000?0:Highlight,
+            Common=Common=="#F5F5F5"?defaults.Common:Common,
+            Uncommon=Uncommon=="#86E6A8"?defaults.Uncommon:Uncommon,
+            Epic=Epic=="#CEABFF"?defaults.Epic:Epic,
+            Legendary=Legendary=="#FFCB6E"?defaults.Legendary:Legendary,
+            Exotic=Exotic=="#FF7F7F"?defaults.Exotic:Exotic
+        };
+    }
 
     public void Validate()
     {

@@ -4,7 +4,7 @@
 .weatherSettings{margin:16px 0 8px}
 .weatherSettings .segments{margin:0}
 .weatherSettings .weatherRow{min-height:43px;font-size:13px;padding:0 6px}
-html:not(.winter) .weatherRow{display:none}
+html:not(.winter,.blackout) .weatherRow{display:none}
 html.winter,html.winter body{
  filter:none;background:#091529;color:#f4f9ff;
  --text:#f4f9ff;--muted:#adc3da;--accent:#d2edff;--ink:#061729;
@@ -25,11 +25,11 @@ html.winter,html.winter body{
 }
 .winter .winterSky:before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,#06162e63,transparent 60%)}
 .winter .flurry{position:absolute;inset:0;opacity:.50;mask-image:linear-gradient(95deg,#0004,#000b 65%,#000)}
-.snowfall .flurry:before,.snowfall .flurry:after{
+:where(.winter).snowfall .flurry:before,:where(.winter).snowfall .flurry:after{
  content:'';position:absolute;inset:-232px -26px 0;pointer-events:none;
  background:var(--snow-far) center top/460px 232px repeat;animation:winter-drift 13s linear infinite;
 }
-.snowfall .flurry:after{background-image:var(--snow-near);animation-duration:7.6s;animation-delay:-3s;opacity:.9}
+:where(.winter).snowfall .flurry:after{background-image:var(--snow-near);animation-duration:7.6s;animation-delay:-3s;opacity:.9}
 @keyframes winter-drift{
  0%{transform:translate3d(0,0,0)}
  25%{transform:translate3d(8px,58px,0)}
@@ -39,7 +39,7 @@ html.winter,html.winter body{
 }
 .popupHidden .flurry:before,.popupHidden .flurry:after{animation-play-state:paused}
 @media(prefers-reduced-motion:reduce){
- .snowfall .flurry:before,.snowfall .flurry:after{animation:none}
+ :where(.winter).snowfall .flurry:before,:where(.winter).snowfall .flurry:after{animation:none}
 }
 .winter .pilotPage .winterSky,.winter[data-page=settings] .winterSky{
  height:213px;
@@ -136,7 +136,7 @@ html.winter,html.winter body{
  background:url("data:image/svg+xml;base64,/*CAP*/") center/100% 100% no-repeat;
  filter:drop-shadow(0 1px 1px #185a8d38);
 }
-.winter .weatherSettings{width:54%;min-width:185px;margin:35px 0 44px}
+.winter .weatherSettings{width:83%;min-width:263px;margin:35px 0 44px}
 .winter .weatherSettings .segments{background:#081728ab;backdrop-filter:blur(10px)}
 .winter .weatherRow{color:#e4f4ff;text-shadow:0 1px 4px #001431}
 .winter .weatherSettings+.inline{margin-top:0}

@@ -1,6 +1,5 @@
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
-using System.Drawing.Text;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -27,33 +26,20 @@ internal sealed class PriceOverlay():LayeredOverlay("RobAFK stack values")
     static readonly LootOptions Defaults=new();
     static readonly Color CollectionAccent=Color.FromArgb(98,234,244);
 
-    static void Highlight(Graphics g,Rectangle r,float scale,Color color,int alpha)
+    static void Fold(Graphics g,Rectangle cell,float scale)
     {
-        using var outline=new GraphicsPath();
-        float inset=Math.Max(.7f,.95f*scale);
-        outline.AddRoundedRectangle(new RectangleF(r.X+inset,r.Y+inset,r.Width-2*inset,r.Height-2*inset),
-            new SizeF(5*scale,5*scale));
-        using var glow=new Pen(Color.FromArgb(alpha/6,color),3*scale);
-        using var stroke=new Pen(Color.FromArgb(alpha,color),Math.Max(1.1f,1.45f*scale));
-        // Keep the two-pixel gutters clear when the next capture includes the overlay.
         var state=g.Save();
-        g.SetClip(r,CombineMode.Intersect);
-        g.DrawPath(glow,outline);
-        g.DrawPath(stroke,outline);
-        g.Restore(state);
-    }
-
-    static void Bookmark(Graphics g,Rectangle cell,float scale)
-    {
-        // Keep the edges used for rarity detection and the stack count clear.
-        var state=g.Save();
-        g.TranslateTransform(cell.Left+11*scale,cell.Bottom-19*scale);
+        g.TranslateTransform(cell.Right-21*scale,cell.Top);
         g.ScaleTransform(scale,scale);
-        PointF[] shape=[new(0,0),new(11,0),new(11,14),new(5.5f,10),new(0,14)];
-        using var outline=new Pen(Color.FromArgb(220,4,17,23),2.4f){LineJoin=LineJoin.Round};
+        using var shape=new GraphicsPath();
+        shape.AddLine(0,0,18,0);
+        shape.AddArc(15,0,6,6,270,90);
+        shape.AddLine(21,3,21,21);
+        shape.CloseFigure();
         using var ink=new SolidBrush(CollectionAccent);
-        g.DrawPolygon(outline,shape);
-        g.FillPolygon(ink,shape);
+        using var check=new Pen(Color.FromArgb(4,37,42),1.9f){LineJoin=LineJoin.Round};
+        g.FillPath(ink,shape);
+        g.DrawLines(check,new PointF[]{new(11,6),new(13.6f,8.4f),new(18,3.8f)});
         g.Restore(state);
     }
 
@@ -75,54 +61,43 @@ internal sealed class PriceOverlay():LayeredOverlay("RobAFK stack values")
         options??=Defaults;
         var original=g.Save();
         g.SmoothingMode=SmoothingMode.AntiAlias;
-        g.TextRenderingHint=TextRenderingHint.AntiAliasGridFit;
-        using var format=new StringFormat(StringFormat.GenericTypographic)
-            {Alignment=StringAlignment.Near,LineAlignment=StringAlignment.Center,FormatFlags=StringFormatFlags.NoWrap};
-        using var digits=new SolidBrush(Color.FromArgb(248,250,252));
+        using var family=new FontFamily("Segoe UI Black");
+        using var edge=new Pen(Color.FromArgb(255*options.Opacity/100,10,11,13),3){LineJoin=LineJoin.Round};
+        using var gold=new SolidBrush(Color.FromArgb(255,212,106));
         foreach(var tag in tags)
         {
             var cell=tag.Slot;
             float scale=cell.Height/(74f*tag.Rate.Rows);
+            bool collectible=options.Mark(tag);
+            if(collectible)Fold(g,cell,scale);
+            if(!options.ShowPrice(tag))continue;
             var accent=options.Accent(tag.Rate.Tier);
-            bool collectible=options.Mark(tag),show=options.ShowPrice(tag);
-            if(collectible)Bookmark(g,cell,scale);
-            if(show&&options.Pulse&&tag.Rate.Tier=="Exotic")
-                Highlight(g,cell,scale,accent,95+(int)(155*pulse));
-            else if(show&&options.Valuable(tag))
-                Highlight(g,cell,scale,Color.FromArgb(255,212,106),215);
-            else if(collectible)
-                Highlight(g,cell,scale,CollectionAccent,235);
-            if(!show)continue;
-            var text=options.Text(tag,full);
-            // Keep the badge above the icon sample, including at the largest font size.
-            int height=Math.Max(11,(int)Math.Round(Math.Min(16,options.Size+4)*scale));
-            float fontSize=Math.Max(9,MathF.Round(options.Size*scale));
-            using var font=new Font("Segoe UI",fontSize,FontStyle.Bold,GraphicsUnit.Pixel);
-            float dollar=g.MeasureString("$",font,1000,format).Width;
-            float width=dollar+g.MeasureString(text,font,1000,format).Width;
-            int pad=(int)Math.Round(6*scale);
-            int box=Math.Min(cell.Width-4,(int)Math.Ceiling(width)+pad*2);
-            int left=options.Align switch{"Left"=>cell.Left+2,"Right"=>cell.Right-2-box,_=>cell.X+(cell.Width-box)/2};
-            // At 720p the minimum badge height already fills the space above
-            // the icon sample. An extra pixel here can obscure the next scan.
-            int top=cell.Top+Math.Max(0,Math.Min((int)Math.Round(scale),(int)Math.Round(17*scale)-height));
-            var rect=new RectangleF(left+.5f,top+.5f,box-1,height-1);
-            using var shape=new GraphicsPath();
-            float radius=Math.Max(3,5*scale);
-            shape.AddRoundedRectangle(rect,new SizeF(radius,radius));
-            using var fill=new LinearGradientBrush(rect,
-                Color.FromArgb(249*options.Opacity/100,12+accent.R/9,13+accent.G/9,16+accent.B/9),
-                Color.FromArgb(244*options.Opacity/100,9,12,17),90f);
-            using var edge=new Pen(Color.FromArgb(137,accent),Math.Max(1,scale*.85f));
+            if(options.Pulse&&tag.Rate.Tier=="Exotic")
+                accent=Color.FromArgb(160+(int)(95*pulse),accent);
             using var ink=new SolidBrush(accent);
-            g.FillPath(fill,shape);
-            g.DrawPath(edge,shape);
+            using var glyphs=new GraphicsPath();
+            glyphs.AddString("$"+options.Text(tag,full),family,(int)FontStyle.Regular,
+                options.Size,PointF.Empty,StringFormat.GenericTypographic);
+            var bounds=glyphs.GetBounds();
+            // Fit only the ink, keeping the stroke and optional gold dot clear
+            // of the fold, grid gutters and the icon sample at y=17.
+            bool valuable=options.Valuable(tag);
+            float right=cell.Width/scale-(collectible?21:5)-(valuable?7:0);
+            float fit=Math.Min(1,(right-5)/bounds.Width);
+            float x=options.Align switch{
+                "Right"=>right-bounds.Width*fit,
+                "Center"=>(5+right-bounds.Width*fit)/2,
+                _=>5};
             var state=g.Save();
-            float factor=Math.Min(1f,(box-5*scale)/width);
-            g.TranslateTransform(left+(box-width*factor)/2f,top+height/2f);
-            g.ScaleTransform(factor,1);
-            g.DrawString("$",font,ink,0,0,format);
-            g.DrawString(text,font,digits,dollar,0,format);
+            g.SetClip(cell,CombineMode.Intersect);
+            g.TranslateTransform(cell.X,cell.Y);
+            g.ScaleTransform(scale,scale);
+            if(valuable)g.FillEllipse(gold,x+bounds.Width*fit+3,6,4,4);
+            g.TranslateTransform(x,Math.Min(4,14.8f-bounds.Height));
+            g.ScaleTransform(fit,1);
+            g.TranslateTransform(-bounds.Left,-bounds.Top);
+            g.DrawPath(edge,glyphs);
+            g.FillPath(ink,glyphs);
             g.Restore(state);
         }
         g.Restore(original);

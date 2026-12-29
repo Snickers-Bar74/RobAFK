@@ -100,9 +100,9 @@ internal static class ContainerTests
         using var clean=Decode(original,ImreadModes.Color);
         var initial=StackReader.Read(clean,book)!;
         var baseline=initial.Tags;
-        if(!initial.Totals.Select(t=>t.Payout).SequenceEqual(new long[]{877893,4362})||initial.Totals.Any(t=>t.VisibleOnly))
+        if(!initial.Totals.Select(t=>t.Payout).SequenceEqual(new long[]{877893,0})||initial.Totals.Any(t=>t.VisibleOnly))
             throw new Exception("Only Small Storage contains eligible loot in this capture");
-        Console.WriteLine("PASS Small Storage $877,893, Bag armor, ammo and healing stay at $4,362");
+        Console.WriteLine("PASS Solo totals of $877,893 for Small Storage and $0 for the supplies-only Bag");
         var left=baseline.Where(t=>t.Slot.X<1100).ToArray();
         if(left.Length!=33||left.Sum(t=>t.Value)!=585262||baseline.Length!=38||baseline.Sum(t=>t.Value)!=589624)
             throw new Exception("Unexpected initial Small Storage or Bag total");
@@ -197,7 +197,7 @@ internal static class ContainerTests
         if(!safeView.Tags.Any(t=>t.Rate.Key=="gold_bar_1")||
             safeView.Tags.Any(t=>t.Slot.Top==145&&t.Slot.Left>=748))
             throw new Exception("Bag cash bundles should be excluded while the gold bar remains sellable.");
-        Console.WriteLine("PASS cash beside the gold bar does not contribute to the bonus");
+        Console.WriteLine("PASS cash beside the gold bar is excluded from Solo proceeds");
         var band=WorthReader.Band(new(safe.Width,safe.Height));
         using var raw=new Mat(safe,new Rect(0,band.Top,band.Width,band.Height));
         using var strip=raw.CvtColor(ColorConversionCodes.BGR2GRAY);

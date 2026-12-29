@@ -51,6 +51,12 @@ Auto-scan starts off. It reads a narrow strip of the focused game window locally
 
 ![Net worth with example manual entries](docs/net-worth.png)
 
+## Keys
+
+**Your keys** on the home screen shows which rooms your keys and keycards open, how much loot always spawns there and how many Mini Drills to bring. Choose **Scan bag**, then open your Bag in ROB RUN and hold still for a second. Scroll down if you have more keys. With **Stack prices** on, the list also updates whenever you open your Bag. Safe Keys are left out.
+
+The estimates come from fan guides, not from the game. The bank figure covers the whole building, and nobody has a figure for the police armory yet. RobAFK only reads the screen here and never sends input. Your last list is kept in `%LOCALAPPDATA%\RobAFK\keys.json`.
+
 ## Stack prices
 
 **Solo +50%** estimates the sale of recognized, visible loot with a catalog price and readable quantity. Cash, armor plates, wearable vests, AFAKs, injectors, painkillers, ammo, grenades and launcher shells contribute $0 to the estimate. Police badges still qualify. Off-screen, unidentified and custom items are omitted. A $35,000 balance with $25,000 of cash and supplies and $10,000 of eligible loot gives a $15,000 Solo total. When the balance is unreadable, the estimate uses your configured prices for visible qualifying stacks. Half dollars round up.

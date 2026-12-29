@@ -129,6 +129,8 @@ sealed partial class Popup:Form
         LoadWorth();
         pricesFile=Path.Combine(folder,"stack-prices.json");
         LoadPrices();
+        keysFile=Path.Combine(folder,"keys.json");
+        keyWatch=new(KeyBag.Load(keysFile));
         Text="RobAFK";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         FormBorderStyle=FormBorderStyle.None;
         StartPosition=FormStartPosition.Manual;
@@ -172,11 +174,11 @@ sealed partial class Popup:Form
                 using var archivo=Assembly.GetExecutingAssembly().GetManifestResourceStream("RobAFK.Archivo.woff2")!;
                 byte[] font=new byte[checked((int)archivo.Length)];
                 archivo.ReadExactly(font);
-                var styles=Resource("Visuals.css")+Resource("NetWorth.css")+Resource("StackPrices.css")+
+                var styles=Resource("Visuals.css")+Resource("NetWorth.css")+Resource("StackPrices.css")+Resource("Keys.css")+
                     Resource("Winter.css").Replace("/*SCENE*/",Convert.ToBase64String(background))
                         .Replace("/*CAP*/",Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(Resource("Snowcap.svg"))))+
                     Resource("Blackout.css").Replace("/*ARCHIVO*/",Convert.ToBase64String(font));
-                var script=Resource("Popup.js").Replace("/*WORTH_JS*/",Resource("NetWorth.js")+Resource("StackPrices.js"))
+                var script=Resource("Popup.js").Replace("/*WORTH_JS*/",Resource("NetWorth.js")+Resource("StackPrices.js")+Resource("Keys.js"))
                     .Replace("/*VISUALS_JS*/",Resource("Visuals.js")).Replace("/*WINTER_JS*/",Resource("Winter.js"))
                     .Replace("/*SNOW_JS*/",Resource("Snow.js")).Replace("/*MOTION_JS*/",Resource("Motion.js"));
                 core.NavigateToString(Resource("Popup.html").Replace("/*VISUALS_CSS*/",styles).Replace("/*APP_JS*/",script));
@@ -260,7 +262,7 @@ sealed partial class Popup:Form
                     if(ready)return;
                     ready=true;
                     var version=typeof(Popup).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0];
-                    Post(new{type="init",version,sets=LootCollections.Sets,prices,unpriced,pricesWarning,worth,worthWarning,visuals,visualWarning,library=lib,keys=Input.All,jumps=Input.Keys.Keys,refs=References(),rooms=rooms.All(),selected=rooms.SavedSelection});
+                    Post(new{type="init",version,sets=LootCollections.Sets,prices,unpriced,pricesWarning,worth,worthWarning,keyRooms=KeyRoom.All,keyArt=KeyRoom.Pictures(),bagKeys=KeyState(),visuals,visualWarning,library=lib,keys=Input.All,jumps=Input.Keys.Keys,refs=References(),rooms=rooms.All(),selected=rooms.SavedSelection});
                     if(!checking)
                     {
                         BindIdle();timer.Start();
@@ -279,6 +281,7 @@ sealed partial class Popup:Form
                 case "drag":BeginDrag();break;
                 case "prices" when !Busy:ChangePrices(msg);break;
                 case "worth" when !Busy:WorthAction(msg);break;
+                case "scanKeys" when !Busy:ScanKeys(msg.GetProperty("on").GetBoolean());break;
                 case "visualScene" when !Busy:
                     using(var image=typeof(Popup).Assembly.GetManifestResourceStream("RobAFK.VisualScene.jpg")!)
                     {
@@ -342,6 +345,7 @@ sealed partial class Popup:Form
         VisualTick();
         long now=Now;
         WorthTick(now);
+        KeyTick(now);
         if(!stackTimer.Enabled)StackTick(now);
         if(request!=null){CalibrationTick(now);return;}
         if(pending is { } r)
@@ -552,7 +556,11 @@ sealed partial class Popup:Form
         if(m.Msg==0xff)
         {
             if(capture!=null && GameFocused())game.Read(m.LParam,capture,(int)(Now-segmentStart));
-            else if(scrollListening&&!Busy&&Input.IsWheel(m.LParam)&&Input.Focused(priceTarget))watch.Scroll(Now);
+            else if((scrollListening||keyWheel)&&!Busy&&Input.IsWheel(m.LParam))
+            {
+                if(scrollListening&&Input.Focused(priceTarget))watch.Scroll(Now);
+                if(keyWheel)keyWatch.Partial();
+            }
         }
         if(m.Msg==0x218 && m.WParam==4 && Busy)Stop("Stopped before sleep.");
         base.WndProc(ref m);

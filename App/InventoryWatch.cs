@@ -7,6 +7,8 @@ internal sealed class InventoryWatch
     public int Revision {get;private set;}
     public BagLocation? Bag {get;private set;}
     public StackMatches? Matches {get;private set;}
+    // The Bag has moved off its top rows at least once since it opened.
+    public bool Scrolled {get;private set;}
     long nextProbe,nextItems,fastUntil,scrollUntil;
     int keys;
 
@@ -51,6 +53,7 @@ internal sealed class InventoryWatch
     {
         if(Bag==null)
         {
+            Scrolled=false;
             Matches=new();
             nextProbe=nextItems=0;
             fastUntil=Math.Max(fastUntil,now+250);
@@ -60,6 +63,7 @@ internal sealed class InventoryWatch
     public void Scroll(long now)
     {
         if(Bag==null)return;
+        Scrolled=true;
         // Drop work from before a burst. Coalesce successive wheel messages
         // so sustained scrolling can't starve the one active reader.
         if(now>=scrollUntil)Revision++;

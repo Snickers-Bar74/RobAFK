@@ -7,12 +7,12 @@ import { resolve } from 'node:path';
 
 const { chromium } = createRequire(resolve(process.argv[2] || '.', 'package.json'))('playwright');
 const asset = (name, encoding = 'utf8') => readFileSync(new URL('../App/' + name, import.meta.url), encoding);
-const styles = asset('Visuals.css') + asset('NetWorth.css') + asset('StackPrices.css') +
+const styles = asset('Visuals.css') + asset('NetWorth.css') + asset('StackPrices.css') + asset('Keys.css') +
   asset('Winter.css').replace('/*SCENE*/', asset('Winter.jpg', 'base64'))
     .replace('/*CAP*/', asset('Snowcap.svg', 'base64')) +
   asset('Blackout.css').replace('/*ARCHIVO*/', asset('Archivo.woff2', 'base64'));
 const script = asset('Popup.js')
-  .replace('/*WORTH_JS*/', () => asset('NetWorth.js') + asset('StackPrices.js'))
+  .replace('/*WORTH_JS*/', () => asset('NetWorth.js') + asset('StackPrices.js') + asset('Keys.js'))
   .replace('/*VISUALS_JS*/', () => asset('Visuals.js'))
   .replace('/*WINTER_JS*/', () => asset('Winter.js'))
   .replace('/*SNOW_JS*/', () => asset('Snow.js'))
@@ -94,9 +94,32 @@ try {
     assert.equal(await page.locator('.soloPayout').textContent(), '$2,252');
     await page.click('[data-act="worth:history"]');
     assert.equal(await page.locator('.worthBonus').textContent(), 'Solo $2,252 · +$751 bonus');
+    const keys = await page.evaluate(() => {
+      const pixel = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+      const keyRooms = [
+        { key: 'a', name: 'Bank', place: 'Vault', low: 650000, high: 1020000, drills: 1, tool: 'drill', label: 'Whole bank' },
+        { key: 'b', name: 'Pharmacies', place: 'Office', low: 30000, high: 30000, drills: 1, tool: 'mini_drill', label: 'Always spawns' },
+        { key: 'c', name: 'Armory', place: 'Police', low: null, high: null, drills: 0, tool: 'mini_drill', label: 'Always spawns' }];
+      const held = [{ key: 'c', count: 1 }, { key: 'b', count: 1 }, { key: 'a', count: 1 }];
+      keysUI.set({ keyRooms, keyArt: { a: pixel, b: pixel, c: pixel }, bagKeys: { held: [], scanning: false } });
+      go('pilot');
+      const empty = document.querySelector('.keyStrip small').textContent;
+      act('keys');
+      const hint = !!document.querySelector('.keyEmpty') && !document.querySelector('.keyTile');
+      hostMessage({ type: 'bagKeys', bagKeys: { held, scanning: false } });
+      const prices = [...document.querySelectorAll('#app .keyTile b')].map(b => b.textContent);
+      const tile = document.querySelector('#app [data-act="keys:pick:b"]');
+      tile.focus();
+      act('keys:pick:b');
+      const motion = getComputedStyle(document.querySelector('#app .keyHead')).animationName;
+      return { empty, hint, prices, motion, name: document.querySelector('#app .keyHead h2').textContent,
+        kept: document.activeElement === tile && tile.getAttribute('aria-pressed') === 'true' };
+    });
+    assert.deepEqual(keys, { empty: 'See what they open', hint: true, prices: ['$835k', '$30k', 'Unknown'],
+      motion: reducedMotion === 'reduce' ? 'none' : 'key-swap-b', name: 'Pharmacies', kept: true });
     assert.deepEqual(errors, []);
     await page.close();
-    console.log('PASS snow, live meter, table feedback, manual loot and history:', reducedMotion);
+    console.log('PASS snow, live meter, table feedback, manual loot, history and keys:', reducedMotion);
   }
 } finally {
   await browser.close();

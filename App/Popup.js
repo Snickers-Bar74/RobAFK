@@ -169,6 +169,7 @@ function view(){
  case 'prices':case 'priceEdit':case 'lootEditor':return priceUI.page();
  case 'worth':case 'worthHistory':case 'worthEntry':return worthUI.page();
  case 'visuals':return displayUI.page();
+ case 'keys':return keysUI.page();
  case 'pilot':return pilotPage();
  case 'roomOptions':return roomOptions();
  case 'rooms':return roomList();
@@ -230,6 +231,7 @@ function back(){
  if(screen==='prices'||screen==='priceEdit')return go(screen==='prices'?'worth':'prices');
  if(screen.startsWith('worth'))return worthUI.action('back');
  if(screen==='visuals')return displayUI.back();
+ if(screen==='keys'){keysUI.leave();return go('pilot')}
  if(['teach','rooms','schedule','roomOptions'].includes(screen))return go('pilot');
  if(screen==='settings')return go(settingsFrom);
  if(screen==='pilot')return send('hide');
@@ -247,6 +249,8 @@ function act(key){
  if(key.startsWith('price:'))return priceUI.action(key);
  if(key.startsWith('worth:'))return worthUI.action(key.slice(6));
  if(key==='visuals')return displayUI.open();
+ if(key==='keys')return keysUI.open();
+ if(key.startsWith('keys:'))return keysUI.action(key.slice(5));
  if(key.startsWith('vis:'))return displayUI.act(key.slice(4));
  let [a,j]=key.split(':'),n=+j;
  if(['new','manual','rename'].includes(screen)&&a!=='back')remember();
@@ -426,7 +430,8 @@ window.chrome.webview.addEventListener('message',({data:m})=>{
   if(screen.startsWith('worth')||screen==='confirm'&&confirmation.prev==='worthHistory')go('worth');
   break;
  case 'prices':case 'lootHidden':case 'lootPreview':priceUI.set(m);break;
- case 'init':priceUI.set(m);worthUI.set(m);displayUI.init(m);version=m.version;refs=Object.fromEntries(m.refs.map(r=>[r.key,r]));db=m.library;keys=m.keys;jumps=m.jumps;profiles=m.rooms;selected=m.selected||profiles[0]?.id;go(room()&&(m.selected||!current())?'pilot':'home');break;
+ case 'bagKeys':keysUI.set(m);break;
+ case 'init':priceUI.set(m);worthUI.set(m);keysUI.set(m);displayUI.init(m);version=m.version;refs=Object.fromEntries(m.refs.map(r=>[r.key,r]));db=m.library;keys=m.keys;jumps=m.jumps;profiles=m.rooms;selected=m.selected||profiles[0]?.id;go(room()&&(m.selected||!current())?'pilot':'home');break;
  case 'rooms':
   if(selected!==m.selected){farmMode=null;nightEnd=null}
   profiles=m.rooms;selected=m.selected;if(screen!=='mini')go(screen==='roomOptions'?'roomOptions':'pilot',m.message);else roomMessage=m.message;break;
@@ -609,7 +614,7 @@ function pilotPage(){
   '<span class="overflow">'+sub+'</span><em></em>'+btn('roomOptions',icon('sliders',15)+'Options','link')+'</div>':
   '<div class="summary flex"><div>'+btn('rooms','<span>'+esc(r.name)+'</span>'+icon('down',17),'name','Choose room')+
  '<div class="sub">'+sub+'</div></div><em></em>'+btn('roomOptions',winter.extra('sliders')+'Options')+'</div>';
- return panel(top+(black?(r.pendingTable?headline('Stuck at','table '+r.pendingTable):headline('Let it','grow')):'')+summary+
+ return panel(top+(black?(r.pendingTable?headline('Stuck at','table '+r.pendingTable):headline('Let it','grow')):'')+summary+keysUI.strip()+
  (resume?tableStrip(r):'')+(r.pendingTable?harvestQuestion(r.pendingTable,false):positionGuide(r))+
  '<div class="segments runMode" role="group" aria-label="How long to farm">'+
  [['once','Once'],['repeat','Repeat'],['night','Overnight']].map(([key,name])=>active(btn('mode:'+key,name,''),mode===key)).join('')+'</div>'+

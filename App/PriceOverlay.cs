@@ -346,6 +346,7 @@ sealed partial class Popup
             if(!StillWatching(target,bounds,revision))return;
             if(view==null){InventoryGone(revision);return;}
             if(view.Unknown.Length>0)unpriced=view.Unknown;
+            KeysSeen(view,location,bounds,watch.Scrolled);
             if(view.Tags.Length==0&&view.Totals.Length==0){priceOverlay?.Hide();return;}
             try
             {

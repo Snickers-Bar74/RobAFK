@@ -133,6 +133,7 @@ static class Test
         if(args is ["--catalog",var samples]){CatalogTests.Replay(samples);return 0;}
         if(args is ["--collections",var sets]){CatalogTests.Replay(sets,true);return 0;}
         if(args is ["--exotic",var research]){ExoticTests.Replay(research);return 0;}
+        if(args is ["--keys",var bagShot]){KeyTests.Replay(bagShot);return 0;}
         if(args is ["--bag-replay",var shotPath]){BagReplay.Run(shotPath);return 0;}
         ContainerTests.Run(Assert);
         InventoryTiming.Check(Assert);
@@ -140,6 +141,7 @@ static class Test
         ExoticTests.Run(dir,Assert);
         CatalogTests.Run(dir,Assert);
         StackTests.Run(dir,Assert);
+        KeyTests.Run(dir,Assert);
         WorthTests.Run(dir,Assert);
         Engine();
         FarmingSimulation.Run(Assert);
@@ -153,6 +155,7 @@ static class Test
         if(!popupOnly)VisualTests.Overlay(Assert);
         using var signal=new AutoResetEvent(false);
         var game=new SimulatedGame();
+        new KeyBag(DateTimeOffset.UtcNow,[new("room_key_9",1),new("vip_key_4",1),new("room_key_13",2),new("vip_key_5",1)]).Save(Path.Combine(dir,"keys.json"));
         using var app=new Popup(signal,dir,game);
         int exit=1;
         app.Shown+=async(_,_)=>{
@@ -228,6 +231,17 @@ static class Test
                 await Click("settings");await Click("winter:blackout");await Click("saveSettings");
                 await Until("screen==='pilot'&&blackout()");
                 Assert(new Storage(dir).Load().Theme=="blackout","Blackout selection persists");
+                Assert(await Eval("document.querySelector('.keyStrip small').textContent==='5 in your bag'")=="true","home shows the keys from the last look in the Bag");
+                await Click("keys");await Until("[...document.querySelectorAll('.keysPage img')].every(i=>i.naturalWidth>0)");await Snap("keys");
+                Assert(await Eval("[...document.querySelectorAll('.keyTile b')].map(b=>b.textContent).join()==='$835k,$98k,$30k,Unknown'")=="true",
+                    "keys are sorted by estimate and show their game pictures");
+                await Click("keys:pick:room_key_13");
+                Assert(await Eval("['Strip Club','You have 2','$98k','$78k to $118k','2 Mini Drills'].every(t=>document.querySelector('.keyInfo').innerText.includes(t))")=="true",
+                    "a key shows its room, estimate and drills");
+                await Click("keys:scan");await Until("!!document.querySelector('.keyWait')");
+                await Click("keys:scan");await Until("!document.querySelector('.keyWait')");
+                Assert(game.Log.Count==0&&KeyBag.Load(Path.Combine(dir,"keys.json")).Keys.Length==4,"a cancelled scan keeps the list and sends no input");
+                await Click("back");
                 await Click("worth:open");await Snap("net-worth-empty");
                 await Click("price:toggle");
                 await Click("price:open");await Snap("stack-prices");

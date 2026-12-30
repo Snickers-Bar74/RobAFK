@@ -43,6 +43,15 @@ internal static class InventoryTiming
         watch.Scroll(671);
         check(watch.Bag==null&&watch.Matches==null&&watch.ProbeDue(671)&&!watch.StartItems(671),
             "focus and resize clear the heading and item cache, and scrolling cannot reopen them");
+        watch.Opened(location,672);
+        int steady=watch.Revision;
+        watch.StartItems(672);
+        check(!watch.Missed(680)&&watch.StartItems(680)&&watch.Bag!=null&&watch.Revision==steady,
+            "one unreadable heading rechecks the items and keeps the Bag open");
+        watch.Confirmed();
+        check(!watch.Missed(790)&&!watch.Missed(860)&&watch.Missed(880)&&!watch.Missed(1000,true),
+            "a confirmed Bag restarts the close delay, and repeated misses still close it");
+        watch.Reset();
         watch.KeyChange(680,4);
         watch.StartedProbe(1200);
         check(watch.ProbeDue(1214),"holding E keeps the opening check fast through a long interaction");

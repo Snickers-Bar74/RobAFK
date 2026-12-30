@@ -161,22 +161,120 @@ internal static class StackReader
         return value>0?value:null;
     }
 
-    // Epic and Exotic differ by only about six grayscale levels. Check
-    // the red gradient on both edges before using either price group.
-    static int RedPixels(Mat bgr,int x,int y,int minimum)
+    // Bright icons can reach behind the counter. Its digits are the only
+    // white in there, so read them again from how white each pixel is.
+    internal static int? Count(Mat cell,Mat? colour,int max)
     {
-        int red=0;
-        for(int j=0;j<3;j++)
-        for(int i=0;i<5;i++)
+        const int PureWhite=230;
+        if(Count(cell) is {} clear)return clear<=max?clear:null;
+        const int left=32,top=50;
+        using var white=new Mat(24,42,MatType.CV_8UC1,Scalar.All(0));
+        for(int y=0;y<22;y++)
+        for(int x=0;x<41;x++)
         {
-            var p=bgr.At<Vec3b>(y+j,x+i);
-            if(p.Item2-Math.Max(p.Item0,p.Item1)>=minimum&&Math.Abs(p.Item0-p.Item1)<=26)red++;
+            int low;
+            if(colour==null)low=cell.At<byte>(top+y,left+x);
+            else
+            {
+                var p=colour.At<Vec3b>(top+y,left+x);
+                low=Math.Min(p.Item0,Math.Min(p.Item1,p.Item2));
+            }
+            white.Set(y,x,(byte)Math.Clamp((low-120)*2,0,255));
         }
-        return red;
+        int value=0,place=1;
+        for(int k=0;k<3&&place<=max;k++)
+        {
+            int x=62-left-8*k;
+            using var part=new Mat(white,new Rect(x,54-top,8,13));
+            Cv2.MinMaxLoc(part,out _,out double high);
+            // Without any white there is no digit, only the icon.
+            if(high<90)return k>0?value:colour!=null?1:null;
+            var match=(Glyph:0,Best:0d,Margin:0d);
+            for(int y=-1;y<=1;y++)
+            {
+                var found=WorthReader.BestMatch(white,x,53-top+y);
+                if(found.Best>match.Best)match=found;
+            }
+            // Pale glass can shine through next to the number. Anything purely
+            // white may be a cursor over the rest of it.
+            if(k>0&&match.Best<.55&&high<PureWhite)return value;
+            if(match.Best<.8||match.Margin<.05)return null;
+            value+=place*match.Glyph;
+            place*=10;
+        }
+        return value>0&&value<=max?value:null;
+    }
+
+    // Bottom edge of each rarity gradient, and how bright the sample at 30%
+    // of the height is next to it.
+    static readonly (string Tier,int B,int G,int R,double Middle)[] Gradients=[
+        ("Common",55,55,55,.78),("Uncommon",39,75,45,.76),("Epic",109,57,98,.71),
+        ("Legendary",31,133,159,.62),("Exotic",51,51,152,.68)
+    ];
+
+    // Hue separates the rarities by a wide margin. Brightness does not: a
+    // display effect or HUD fade of four levels crosses the grayscale limits.
+    static string? Hue(Mat bgr,int x,int y,out double luma)
+    {
+        Span<byte> b=stackalloc byte[15],g=stackalloc byte[15],r=stackalloc byte[15];
+        for(int i=0;i<15;i++)
+        {
+            var p=bgr.At<Vec3b>(y+i/5,x+i%5);
+            b[i]=p.Item0;g[i]=p.Item1;r[i]=p.Item2;
+        }
+        b.Sort();g.Sort();r.Sort();
+        luma=.114*b[7]+.587*g[7]+.299*r[7];
+        double mean=(b[7]+g[7]+r[7])/3d,db=b[7]-mean,dg=g[7]-mean,dr=r[7]-mean;
+        double chroma=Math.Sqrt(db*db+dg*dg+dr*dr);
+        if(chroma<8)return luma is >=43 and <=78?"Common":null;
+        foreach(var tier in Gradients.AsSpan(1))
+        {
+            double m=(tier.B+tier.G+tier.R)/3d,tb=tier.B-m,tg=tier.G-m,tr=tier.R-m;
+            double size=Math.Sqrt(tb*tb+tg*tg+tr*tr),expected=.114*tier.B+.587*tier.G+.299*tier.R;
+            if((db*tb+dg*tg+dr*tr)/(chroma*size)>=.93&&chroma/size is >=.55 and <=1.7&&
+                luma/expected is >=.72 and <=1.35)return tier.Tier;
+        }
+        return null;
+    }
+
+    // A greyscale display filter leaves no hue to read. Look below the labels,
+    // which bring their own colour into the capture.
+    static bool Colourless(Mat bgr,List<LootGrid> grids)
+    {
+        int tinted=0,total=0;
+        foreach(var grid in grids)
+        for(int row=0;row<grid.Rows;row++)
+        for(int y=30;y<72;y+=6)
+        {
+            var line=bgr.RowSpan<Vec3b>(grid.Y+76*row+y).Slice(grid.X,LootGrid.Width);
+            for(int x=2;x<line.Length;x+=5)
+            {
+                var p=line[x];
+                total++;
+                if(Math.Max(p.Item0,Math.Max(p.Item1,p.Item2))-Math.Min(p.Item0,Math.Min(p.Item1,p.Item2))>6)tinted++;
+            }
+        }
+        return 200*tinted<total;
+    }
+
+    static string? ColourTier(Mat bgr,int x,int y,int width,int height)
+    {
+        var tier=Hue(bgr,x+3,y+height-5,out double left);
+        if(tier==null||Hue(bgr,x+width-9,y+height-5,out double right)!=tier||Math.Abs(left-right)>8)return null;
+        double expected=Gradients.First(t=>t.Tier==tier).Middle,bottom=(left+right)/2;
+        // An opaque icon can reach one side. A tooltip or an empty slot has
+        // no gradient on either.
+        foreach(int column in new[]{3,2,width-9,width-7})
+        {
+            Hue(bgr,x+column,y+height*3/10,out double middle);
+            if(Math.Abs(middle/bottom-expected)<=.12)return tier;
+        }
+        return null;
     }
 
     internal static string? Tier(Mat cell,Mat? bgr=null,int x=0,int y=0)
     {
+        if(bgr!=null)return ColourTier(bgr,x,y,cell.Width,cell.Height);
         // Sample both sides of the gradient away from icons and text. A
         // tooltip, announcement or a partially scrolled slot can hide it.
         static int Median(Mat m,int x,int y)
@@ -189,14 +287,6 @@ internal static class StackReader
         int left=Median(cell,3,cell.Height-5),right=Median(cell,cell.Width-9,cell.Height-5);
         if(Math.Abs(left-right)>4)return null;
         int mid=Median(cell,3,cell.Height*3/10);
-        if(bgr!=null && left is >=68 and <=98)
-        {
-            int bottom=y+cell.Height-5;
-            int a=RedPixels(bgr,x+3,bottom,60),b=RedPixels(bgr,x+cell.Width-9,bottom,60);
-            if(a+b>3)
-                return a>=11&&b>=11&&mid is >=47 and <=67&&
-                    RedPixels(bgr,x+3,y+cell.Height*3/10,22)>=10?"Exotic":null;
-        }
         string? Classify(int sample)=>((left+right)/2,sample) switch
         {
             (>=53 and <=57,>=40 and <=46)=>"Common",
@@ -222,30 +312,29 @@ internal static class StackReader
     // A wide slot has no vertical gutter, and a tall one has no horizontal
     // gutter. Test larger footprints before falling back to single cells.
     static readonly (int Cols,int Rows)[] Large=[(4,2),(3,2),(2,2),(4,1),(1,2),(2,1)];
-    static bool Gutter(Mat frame,Mat? bgr,int x,int y,bool vertical)
+    static bool Gutter(Mat frame,int x,int y,bool vertical)
     {
-        // A normal grid divider shows the panel background, not the rarity gradient.
-        int hits=0;
-        for(int n=6;n<70;n+=4)
+        // A divider is one even strip of panel that stands out from the slots
+        // beside it. The game shows through the panel, so its brightness
+        // varies. The gradient inside a large slot continues across the line.
+        Span<byte> strip=stackalloc byte[16],sorted=stackalloc byte[16];
+        int At(int n,int across)=>vertical?frame.At<byte>(y+6+4*n,x+across):frame.At<byte>(y+across,x+6+4*n);
+        for(int n=0;n<16;n++)strip[n]=(byte)At(n,74);
+        strip.CopyTo(sorted);
+        sorted.Sort();
+        int middle=sorted[8],hits=0;
+        for(int n=0;n<16;n++)
         {
-            int sy=y+(vertical?n:74),sx=x+(vertical?74:n);
-            if(frame.At<byte>(sy,sx) is <53 or >64)continue;
-            // The middle of a two-row Exotic gradient is as bright as a
-            // divider in grayscale. A real divider has no red tint.
-            if(bgr!=null)
-            {
-                var p=bgr.At<Vec3b>(sy,sx);
-                if(p.Item2-Math.Max(p.Item0,p.Item1)>25)continue;
-            }
-            hits++;
+            if(Math.Abs(strip[n]-middle)>10)continue;
+            if(Math.Max(Math.Abs(strip[n]-At(n,70)),Math.Abs(strip[n]-At(n,79)))>=5)hits++;
         }
-        return hits>=13;
+        return hits>=12;
     }
     static (ItemRate Item,int Count)? LargeMatch(Mat frame,Mat? bgr,int px,int py,int cols,int rows,
         Dictionary<string,ItemRate> lookup,StackMatches? matches)
     {
-        if(cols>1&&Gutter(frame,bgr,px,py,true))cols=1;
-        if(rows>1&&Gutter(frame,bgr,px,py,false))rows=1;
+        if(cols>1&&Gutter(frame,px,py,true))cols=1;
+        if(rows>1&&Gutter(frame,px,py,false))rows=1;
         if(cols==1&&rows==1)return null;
         foreach(var (across,down) in Large)
         {
@@ -259,19 +348,20 @@ internal static class StackReader
                 if(ItemCatalog.Identify(area,tier) is not {} key||!lookup.TryGetValue(key,out rate))continue;
                 matches?.Remember(area,rate);
             }
-            using var end=new Mat(area,new Rect(width-74,height-74,74,74));
-            int count=ReadQuantity(end,rate);
+            int count=ReadQuantity(frame,bgr,px+width-74,py+height-74,rate);
             if(count==0&&!LootCollections.Matches(rate.Key,"All"))continue;
             return (rate,count);
         }
         return null;
     }
 
-    static int ReadQuantity(Mat corner,ItemRate rate)
+    static int ReadQuantity(Mat frame,Mat? bgr,int x,int y,ItemRate rate)
     {
         if(rate.Max==1)return 1;
-        int count=Count(corner)??0;
-        return count<=rate.Max?count:0;
+        var area=new Rect(x,y,74,74);
+        using var corner=new Mat(frame,area);
+        using var colour=bgr==null?null:new Mat(bgr,area);
+        return Count(corner,colour,rate.Max)??0;
     }
 
     internal static bool HasBag(Mat header,System.Drawing.Size size)=>Locate(header,size)!=null;
@@ -349,19 +439,25 @@ internal static class StackReader
         var bgr=normalized.Channels()==3?normalized:null;
         using var gray=bgr?.CvtColor(ColorConversionCodes.BGR2GRAY);
         var frame=gray??normalized;
-        if(!Verify(frame,bag,region,title,3))return null;
         matches?.Begin(book,bag);
+        // A tooltip can cover the heading while the stacks are still in view.
+        if(!Verify(frame,bag,region,title,3)&&
+            matches?.Visible(0,frame)!=true&&matches?.Visible(1,frame)!=true)return null;
         int x=bag.X-region.X,y=bag.Y-region.Y;
-        var grids=new List<LootGrid>{new(x,y)};
+        var grids=new List<LootGrid>{LootGrid.Player(frame,x,y)};
         if(LootGrid.Container(frame,x,y) is {} container)grids.Add(container);
+        else if(matches?.Container is {} last&&matches.Visible(1,frame))grids.Add(last);
         else if(x>=507&&Verify(frame,bag,region,storageTitle,8))grids.Add(new(x-507,y));
+        else matches?.NoContainer();
         if(bgr!=null&&effect!=null)InventoryColours.Normalize(bgr,frame,grids,effect);
+        if(bgr!=null&&Colourless(bgr,grids))bgr=null;
         var tags=new List<StackTag>();
         var unknown=new List<ItemRate>();
         var templates=new List<(ItemRate Item,Mat Image)>();
+        var lookup=book.Items.Where(t=>!t.Custom).ToDictionary(t=>t.Key);
+        ItemRate? sampled=null;
         try
         {
-            var lookup=book.Items.Where(t=>!t.Custom).ToDictionary(t=>t.Key);
             for(int index=0;index<grids.Count;index++)
             {
                 var grid=grids[index];
@@ -370,8 +466,24 @@ internal static class StackReader
                     tags.AddRange(unchanged);
                     continue;
                 }
+                matches?.StartPanel();
                 int start=tags.Count;
                 ulong covered=0;
+                void Cover(int row,int col,ItemRate rate)
+                {
+                    for(int j=0;j<rate.Rows;j++)
+                        covered|=((1UL<<rate.Cols)-1)<<(6*(row+j)+col);
+                }
+                bool Recall(int px,int py,int row,int col)
+                {
+                    if(matches?.Recall(index,frame,px,py,area=>{
+                        using var slot=new Mat(frame,area);
+                        return Tier(slot,bgr,area.X,area.Y);
+                    },(area,rate)=>ReadQuantity(frame,bgr,area.Right-74,area.Bottom-74,rate),Place) is not {} tag)return false;
+                    tags.Add(tag);
+                    Cover(row,col,tag.Rate);
+                    return true;
+                }
                 for(int row=0;row<grid.Rows;row++)
                 for(int col=0;col<6;col++)
                 {
@@ -380,64 +492,81 @@ internal static class StackReader
                     if(LargeMatch(frame,bgr,px,py,6-col,grid.Rows-row,lookup,matches) is {} large)
                     {
                         var rate=large.Item;
-                        var pos=view.Project(title with{X=px+region.X,Y=py+region.Y,W=rate.Cols*76-2,H=rate.Rows*76-2});
-                        tags.Add(new(pos,large.Count,rate));
-                        for(int j=0;j<rate.Rows;j++)
-                            covered|=((1UL<<rate.Cols)-1)<<(6*(row+j)+col);
+                        var tag=new StackTag(Place(new Rect(px,py,rate.Cols*76-2,rate.Rows*76-2)),large.Count,rate);
+                        if((!tag.CountKnown||matches?.Doubtful(index,frame,px,py,tag)==true)&&Recall(px,py,row,col))continue;
+                        tags.Add(tag);
+                        if(tag.CountKnown)matches?.See(frame,new Rect(px,py,rate.Cols*76-2,rate.Rows*76-2),tag);
+                        Cover(row,col,rate);
                         continue;
                     }
-                    using var cell=new Mat(frame,new Rect(px,py,74,74));
-                    if(Tier(cell,bgr,px,py) is not {} tier)continue;
-                    // Unpriced samples added below also compete as templates.
-                    // Once any are present, preserve the full ambiguity check.
-                    if(unknown.Count==0&&matches?.Find(cell,tier) is {} cached)
+                    var single=Single(px,py);
+                    if(single is {CountKnown:true}&&matches?.Doubtful(index,frame,px,py,single)!=true)
                     {
-                        AddSingle(cell,cached,px,py);
-                        continue;
+                        tags.Add(single);
+                        matches?.See(frame,new Rect(px,py,74,74),single);
                     }
-                    using var center=new Mat(cell,new Rect(10,17,54,36));
-                    Cv2.MeanStdDev(center,out _,out var dev);
-                    if(dev.Val0<9)continue;
-                    if(templates.Count==0)
-                        foreach(var item in book.Items.Where(i=>i.Icon.Length>0))templates.Add((item,item.Decode()));
-                    double best=0,second=0;
-                    ItemRate? match=null;
-                    foreach(var (item,sample) in templates)
+                    else if(Recall(px,py,row,col))continue;
+                    else if(single!=null)
                     {
-                        if(item.Tier!=tier)continue;
-                        double score=Similarity(sample,cell);
-                        if(score>best){second=best;best=score;match=item;}
-                        else second=Math.Max(second,score);
+                        if(LootCollections.Matches(single.Rate.Key,"All"))tags.Add(single);
                     }
-                    if(best<.76&&ItemCatalog.Identify(cell,tier) is {} key&&lookup.TryGetValue(key,out var found))
+                    else if(sampled!=null)
                     {
-                        match=found;best=1;second=0;
+                        unknown.Add(sampled);
+                        templates.Add((sampled,sampled.Decode()));
                     }
-                    if(best<.62&&unknown.Count<24)
-                    {
-                        var item=new ItemRate("local-"+Guid.NewGuid().ToString("N"),"",tier,0,999,
-                            Convert.ToBase64String(center.ToBytes(".png")));
-                        unknown.Add(item);
-                        templates.Add((item,center.Clone()));
-                        continue;
-                    }
-                    if(match==null||match.Name==""||best<.76||best-second<.05)continue;
-                    if(unknown.Count==0)matches?.Remember(cell,match);
-                    AddSingle(cell,match,px,py);
                 }
-                if(unknown.Count==0)matches?.Save(index,grid,normalized,tags.GetRange(start,tags.Count-start).ToArray());
+                matches?.FinishPanel(index,grid);
+                if(unknown.Count==0&&matches?.Holding==false)matches.Save(index,grid,normalized,tags.GetRange(start,tags.Count-start).ToArray());
             }
-            var totals=book.Overlay.Solo?SoloTotal.Read(frame,bag,grids.Count==2,tags):[];
+            var totals=book.Overlay.Solo?SoloTotal.Read(frame,bag,grids.Count==2,tags,matches):[];
             return new(tags.ToArray(),unknown.ToArray(),totals);
         }
         finally{foreach(var t in templates)t.Image.Dispose();}
 
-        void AddSingle(Mat cell,ItemRate item,int px,int py)
+        Rectangle Place(Rect area)=>
+            view.Project(title with{X=area.X+region.X,Y=area.Y+region.Y,W=area.Width,H=area.Height});
+
+        // A count of zero means the item is clear but its counter is not. A
+        // clear slot with an unpriced icon leaves that icon in sampled.
+        StackTag? Single(int px,int py)
         {
-            int count=ReadQuantity(cell,item);
-            if(count==0&&!LootCollections.Matches(item.Key,"All"))return;
-            var slot=view.Project(title with{X=px+region.X,Y=py+region.Y,W=74,H=74});
-            tags.Add(new(slot,count,item));
+            sampled=null;
+            using var cell=new Mat(frame,new Rect(px,py,74,74));
+            if(Tier(cell,bgr,px,py) is not {} tier)return null;
+            // Unpriced samples also compete as templates. Once any are
+            // present, preserve the full ambiguity check.
+            if(unknown.Count==0&&matches?.Find(cell,tier) is {} cached)return Label(cached,px,py);
+            using var center=new Mat(cell,new Rect(10,17,54,36));
+            Cv2.MeanStdDev(center,out _,out var dev);
+            if(dev.Val0<9)return null;
+            if(templates.Count==0)
+                foreach(var item in book.Items.Where(i=>i.Icon.Length>0))templates.Add((item,item.Decode()));
+            double best=0,second=0;
+            ItemRate? match=null;
+            foreach(var (item,sample) in templates)
+            {
+                if(item.Tier!=tier)continue;
+                double score=Similarity(sample,cell);
+                if(score>best){second=best;best=score;match=item;}
+                else second=Math.Max(second,score);
+            }
+            if(best<.76&&ItemCatalog.Identify(cell,tier) is {} key&&lookup.TryGetValue(key,out var found))
+            {
+                match=found;best=1;second=0;
+            }
+            if(best<.62&&unknown.Count<24)
+            {
+                sampled=new ItemRate("local-"+Guid.NewGuid().ToString("N"),"",tier,0,999,
+                    Convert.ToBase64String(center.ToBytes(".png")));
+                return null;
+            }
+            if(match==null||match.Name==""||best<.76||best-second<.05)return null;
+            if(unknown.Count==0)matches?.Remember(cell,match);
+            return Label(match,px,py);
         }
+
+        StackTag Label(ItemRate item,int px,int py)=>
+            new(Place(new Rect(px,py,74,74)),ReadQuantity(frame,bgr,px,py,item),item);
     }
 }

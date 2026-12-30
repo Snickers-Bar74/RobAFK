@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -52,6 +53,54 @@ internal static class ItemCatalog
         }
     }
 
+    // Two pictures only differ in some of their bits, so the closer they are
+    // the fewer bits can speak for either one. Ask for 2.4 standard deviations
+    // of a coin toss over those. Nearly identical ones stay unread.
+    static int Margin(Entry a,Entry b)
+    {
+        int apart=Apart.GetOrAdd((a.Key,b.Key),_=>{
+            var x=MemoryMarshal.Cast<byte,ulong>(a.Signature);
+            var y=MemoryMarshal.Cast<byte,ulong>(b.Signature);
+            int nearest=512;
+            for(int i=0;i<x.Length;i+=8)
+            for(int j=0;j<y.Length;j+=8)
+            {
+                int distance=0;
+                for(int k=0;k<8;k++)distance+=BitOperations.PopCount(x[i+k]^y[j+k]);
+                nearest=Math.Min(nearest,distance);
+            }
+            return nearest;
+        });
+        return apart<24?22:Math.Min(22,(int)Math.Ceiling(2.4*Math.Sqrt(apart)));
+    }
+    static readonly ConcurrentDictionary<(string,string),int> Apart=new();
+
+    // Either answer gives the same label. Some items even share one picture.
+    // Keys open different doors, so those are always told apart.
+    static bool Interchangeable(Entry a,Entry b)=>a.Price==b.Price&&a.Group!="Keys"&&b.Group!="Keys"&&
+        (a.Signature.AsSpan().SequenceEqual(b.Signature)||a.Group==b.Group&&a.Max==b.Max&&
+            LootCollections.Matches(a.Key,"All")==LootCollections.Matches(b.Key,"All"));
+
+    // Items that are still being filled have a bar along the bottom: white up
+    // to the current amount, then a paler strip than the slot around it.
+    internal static bool PartlyFilled(Mat cell)
+    {
+        int y=cell.Height-10,filled=0,track=0,total=0;
+        bool ended=false;
+        for(int x=9;x<cell.Width-9;x++)
+        {
+            int bar=cell.At<byte>(y,x);
+            total++;
+            if(bar>=200&&!ended)filled++;
+            else
+            {
+                ended=true;
+                if(bar<200&&bar-cell.At<byte>(y+6,x)>=12&&Math.Abs(bar-cell.At<byte>(y,cell.Width-10))<=14)track++;
+            }
+        }
+        return total-filled>=3&&track>=.9*(total-filled);
+    }
+
     internal static string? Identify(Mat cell,string tier)
     {
         int w=cell.Width,h=cell.Height;
@@ -76,14 +125,24 @@ internal static class ItemCatalog
                 }
             }
         }
-        int best=512,next=512;
-        string? key=null;
-        for(int i=0;i<candidates.Length;i++)
+        // A bar that is not full rules out the finished version of an item.
+        if(PartlyFilled(cell))
+            for(int i=0;i<candidates.Length;i++)
+                if(candidates[i].Key.EndsWith("_full"))distances[i]=512;
+        int best=0;
+        for(int i=1;i<candidates.Length;i++)
         {
-            if(distances[i]<best){next=best;best=distances[i];key=candidates[i].Key;}
-            else next=Math.Min(next,distances[i]);
+            int nearer=distances[i]-distances[best];
+            if(nearer<0||nearer==0&&candidates[i].Max>candidates[best].Max)best=i;
         }
+        if(distances[best]>96)return null;
+        // A cursor over an icon can make it resemble another item. Such a match
+        // is weak and close to others. A weak match of the real item is not.
+        int clear=Math.Clamp(22+3*(distances[best]-60),0,46);
         // Similar keys, variants or shared art must not borrow each other's price.
-        return best<=96&&next-best>=22?key:null;
+        for(int i=0;i<candidates.Length;i++)
+            if(i!=best&&!Interchangeable(candidates[i],candidates[best])&&
+                distances[i]-distances[best]<Math.Max(clear,Margin(candidates[i],candidates[best])))return null;
+        return candidates[best].Key;
     }
 }

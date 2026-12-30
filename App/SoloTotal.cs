@@ -33,7 +33,7 @@ internal readonly record struct SoloTotal(Rectangle Bounds,long Base,long Eligib
         return eligible;
     }
 
-    internal static SoloTotal[] Read(Mat frame,BagLocation bag,bool hasContainer,List<StackTag> tags)
+    internal static SoloTotal[] Read(Mat frame,BagLocation bag,bool hasContainer,List<StackTag> tags,StackMatches? matches=null)
     {
         var region=bag.Inventory;
         int split=bag.CaptureArea(new Rectangle(bag.X,bag.Y,1,1)).Left;
@@ -44,6 +44,7 @@ internal readonly record struct SoloTotal(Rectangle Bounds,long Base,long Eligib
             // even if the other heading is obscured or the grid has scrolled.
             int right=bag.X+(storage?-52:429);
             var amount=WorthReader.Amount(frame,right-region.X,bag.Y-region.Y-35);
+            if(matches!=null)amount=matches.Amount(storage,amount,tags.Where(t=>(t.Slot.Left<split)==storage).ToArray());
             long visible=0,eligible=0;
             foreach(var tag in tags)
             {

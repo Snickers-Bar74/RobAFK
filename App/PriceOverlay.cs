@@ -287,9 +287,9 @@ sealed partial class Popup
     static bool CaptureError(Exception ex)=>ex is InvalidOperationException or ExternalException
         or ArgumentException or OpenCvSharp.OpenCVException;
 
-    void InventoryGone(int revision)
+    void InventoryMissed(int revision)
     {
-        if(revision!=watch.Revision||quitting||IsDisposed)return;
+        if(revision!=watch.Revision||quitting||IsDisposed||!watch.Missed(Now,readingStacks))return;
         StopScroll();
         watch.Closed(Now);
         priceOverlay?.Hide();
@@ -313,7 +313,11 @@ sealed partial class Popup
             if(!StillWatching(target,bounds,revision))return;
             if(location==null)
             {
-                if(previous!=null)InventoryGone(revision);
+                if(previous==null)return;
+                InventoryMissed(revision);
+                // The stacks can still be in view behind a tooltip.
+                if(!readingStacks&&revision==watch.Revision&&watch.StartItems(Now))
+                    ReadInventory(target,bounds,revision,previous);
                 return;
             }
             if(watch.Bag==null)scrollListening=Input.ListenForScroll(Handle);
@@ -322,7 +326,7 @@ sealed partial class Popup
         }
         catch(Exception ex) when(CaptureError(ex))
         {
-            if(previous!=null)InventoryGone(revision);
+            if(previous!=null)InventoryMissed(revision);
         }
         finally{readingTitle=false;}
     }
@@ -344,7 +348,8 @@ sealed partial class Popup
                 return StackReader.ReadRegion(frame,location,current,effect,matches);
             });
             if(!StillWatching(target,bounds,revision))return;
-            if(view==null){InventoryGone(revision);return;}
+            if(view==null){readingStacks=false;InventoryMissed(revision);return;}
+            watch.Confirmed();
             if(view.Unknown.Length>0)unpriced=view.Unknown;
             KeysSeen(view,location,bounds,watch.Scrolled);
             if(view.Tags.Length==0&&view.Totals.Length==0){priceOverlay?.Hide();return;}
@@ -360,7 +365,7 @@ sealed partial class Popup
                 PostPrices();
             }
         }
-        catch(Exception ex) when(CaptureError(ex)){InventoryGone(revision);}
+        catch(Exception ex) when(CaptureError(ex)){readingStacks=false;InventoryMissed(revision);}
         finally{frame?.Dispose();readingStacks=false;}
     }
 }

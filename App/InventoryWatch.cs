@@ -10,6 +10,7 @@ internal sealed class InventoryWatch
     // The Bag has moved off its top rows at least once since it opened.
     public bool Scrolled {get;private set;}
     long nextProbe,nextItems,fastUntil,scrollUntil;
+    long missedSince=-1;
     int keys;
 
     public void Reset()
@@ -18,6 +19,7 @@ internal sealed class InventoryWatch
         Bag=null;
         Matches=null;
         nextProbe=nextItems=fastUntil=scrollUntil=0;
+        missedSince=-1;
         keys=0;
     }
 
@@ -59,7 +61,22 @@ internal sealed class InventoryWatch
             fastUntil=Math.Max(fastUntil,now+250);
         }
         Bag=location;
+        missedSince=-1;
     }
+
+    // One unreadable frame is not a closed Bag. Look at the items at once,
+    // since they can confirm it. True when nothing did for long enough.
+    public bool Missed(long now,bool reading=false)
+    {
+        if(Bag==null)return false;
+        if(missedSince<0)
+        {
+            missedSince=now;
+            nextItems=0;
+        }
+        return now-missedSince>=(reading?250:90);
+    }
+    public void Confirmed()=>missedSince=-1;
     public void Scroll(long now)
     {
         if(Bag==null)return;
@@ -76,6 +93,7 @@ internal sealed class InventoryWatch
         Bag=null;
         Matches=null;
         nextItems=scrollUntil=0;
+        missedSince=-1;
         fastUntil=now+220;
         nextProbe=now+14;
     }

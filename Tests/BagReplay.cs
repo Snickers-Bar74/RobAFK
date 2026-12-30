@@ -33,8 +33,8 @@ internal static class BagReplay
             using var image=tinted?Filter(grid,look):grid.Clone();
             using var gray=image.CvtColor(ColorConversionCodes.BGR2GRAY);
             using var cell=new Mat(gray,new Rect(0,0,74,74));
-            if(tinted&&look==Competitive)check(StackReader.Tier(cell,image)==null,
-                "Competitive reproduces the missed purple rarity before correction");
+            if(tinted&&look==Competitive)check(StackReader.Tier(cell,image)=="Epic",
+                "purple rarity survives an uncorrected Competitive filter");
             InventoryColours.Normalize(image,gray,[new(0,0)],look);
             if(StackReader.Tier(cell,image)!="Epic")throw new Exception($"Epic lost under {look}");
         }

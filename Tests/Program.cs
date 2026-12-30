@@ -137,6 +137,7 @@ static class Test
         if(args is ["--bag-replay",var shotPath]){BagReplay.Run(shotPath);return 0;}
         ContainerTests.Run(Assert);
         InventoryTiming.Check(Assert);
+        SteadyTests.Run(Assert);
         BagReplay.Colors(Assert);
         ExoticTests.Run(dir,Assert);
         CatalogTests.Run(dir,Assert);

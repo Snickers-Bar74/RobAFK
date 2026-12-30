@@ -194,8 +194,8 @@ static class Test
                 await Until("!!document.querySelector('[data-act=farm]')",15000);
                 await Task.Delay(350);await Snap("first");
                 var viewport=app.Size;
-                Assert(await Eval("document.documentElement.matches('.blackout.snowfall') && document.querySelector('h1').textContent==='Let it grow' && document.fonts.check('800 58px Archivo')")=="true",
-                    "Blackout opens with the embedded font and the small live headline");
+                Assert(await Eval("document.documentElement.matches('.blackout.snowfall') && !document.querySelector('h1') && document.fonts.check('800 58px Archivo')")=="true",
+                    "Blackout opens with the embedded font and no headline");
                 await Eval("kind='pilot';status={phase:'running',seconds:103,completed:0,detail:'Table 4 · navigating',pilot:{tables:6,collected:7,active:4,carrying:true,growing:0}};go('mini')");
                 await Until("!snow.moving && !!document.querySelector('.mini')");
                 await Snap("strip");

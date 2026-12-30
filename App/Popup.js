@@ -614,7 +614,7 @@ function pilotPage(){
   '<span class="overflow">'+sub+'</span><em></em>'+btn('roomOptions',icon('sliders',15)+'Options','link')+'</div>':
   '<div class="summary flex"><div>'+btn('rooms','<span>'+esc(r.name)+'</span>'+icon('down',17),'name','Choose room')+
  '<div class="sub">'+sub+'</div></div><em></em>'+btn('roomOptions',winter.extra('sliders')+'Options')+'</div>';
- return panel(top+(black?(r.pendingTable?headline('Stuck at','table '+r.pendingTable):headline('Let it','grow')):'')+summary+keysUI.strip()+
+ return panel(top+(black&&r.pendingTable?headline('Stuck at','table '+r.pendingTable):'')+summary+keysUI.strip()+
  (resume?tableStrip(r):'')+(r.pendingTable?harvestQuestion(r.pendingTable,false):positionGuide(r))+
  '<div class="segments runMode" role="group" aria-label="How long to farm">'+
  [['once','Once'],['repeat','Repeat'],['night','Overnight']].map(([key,name])=>active(btn('mode:'+key,name,''),mode===key)).join('')+'</div>'+

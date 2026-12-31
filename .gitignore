@@ -3,8 +3,6 @@
 Release/
 .vs/
 /Design/
-/Website/media/
-/Website/RobAFK.exe
 *.user
 *.log
 *.bak

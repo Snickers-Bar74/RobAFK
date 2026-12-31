@@ -2,8 +2,8 @@ using System.Text.Json;
 
 namespace RobAFK;
 
-// What a key opens. Loot is a fan guide's figure for what always spawns
-// there, never a promise. Low and High stay null when nobody has one.
+// What a key opens. Loot is a fan site's figure for what always spawns
+// there, never a promise. Low and High stay null when only random loot does.
 internal sealed record KeyRoom(string Key,string Name,string Place,int? Low=null,int? High=null,
     int Drills=0,string Tool="mini_drill",string Label="Always spawns")
 {

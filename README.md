@@ -2,7 +2,7 @@
 
 RobAFK is a Windows x64 popup for ROB RUN. It includes a six-table farming macro with visual harvest checks, automatic deposits, a return walk and an optional overnight timer.
 
-The [Aurora Lodge website](Website/index.html) includes a feature tour, a six-table farming demo and a quick start guide. Run [BuildWebsite.ps1](BuildWebsite.ps1) from PowerShell to prepare a standalone site with the matching Windows download.
+The [RobAFK website](https://sidebit.no/robafk/) has a feature tour, a six-table farming demo and help.
 
 ## Download and start
 
@@ -57,7 +57,7 @@ Auto-scan starts off. It reads a narrow strip of the focused game window locally
 
 Keys in your Bag get a check mark. Choose **Scan bag**, then open your Bag in ROB RUN and hold still for a second. Scroll down if you have more keys. With **Stack prices** on, the marks also update whenever you open your Bag.
 
-The estimates come from fan guides, not from the game. The bank figure covers the whole building, and nobody has a figure for the police armory yet. RobAFK only reads the screen here and never sends input. Your last list is kept in `%LOCALAPPDATA%\RobAFK\keys.json`.
+The figures cover loot that always spawns, at normal sell prices, as [robrun.city](https://robrun.city/keys) read it from the 18 December 2026 game build. They are minimums: safes, cabinets and cargo add random loot on top, and nobody has published the odds. **Random** means nothing worth counting is guaranteed. The bank keycard opens the gold vault, which sits behind the main vault, so you need the big Drill first. The police armory also has three cargo boxes worth $120,000 each, which aren't included. You may need the Police Station locked room key to reach it. RobAFK only reads the screen here and never sends input. Your last list is kept in `%LOCALAPPDATA%\RobAFK\keys.json`.
 
 ## Stack prices
 

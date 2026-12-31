@@ -4,9 +4,9 @@ const keysUI=(()=>{
  const picture=(key,cls='')=>'<img class="'+cls+'" alt="" draggable="false" src="'+(art[key]||'data:,')+'">';
  const middle=r=>r.low==null?-1:(r.low+r.high)/2;
  const money=n=>n<999500?'$'+Math.round(n/1000)+'k':'$'+ +(n/1e6).toFixed(2)+'M';
- const estimate=r=>r.low==null?'Unknown':money(middle(r));
- const range=r=>r.low==null?'No estimate yet':money(r.low)===money(r.high)?'About '+money(r.low):money(r.low)+' to '+money(r.high);
- const tool=r=>!r.drills?'Not known':r.tool==='drill'?r.drills+' big Drill':r.drills+(r.drills===1?' Mini Drill':' Mini Drills');
+ const estimate=r=>r.low==null?'Random':money(r.low)+'+';
+ const range=r=>r.low==null?'Random loot only':money(r.low)===money(r.high)?'About '+money(r.low):money(r.low)+' to '+money(r.high);
+ const tool=r=>!r.drills?'No drills':r.tool==='drill'?r.drills+' big Drill':r.drills+(r.drills===1?' Mini Drill':' Mini Drills');
  const list=()=>rooms.map(r=>({...r,count:bag.held.find(h=>h.key===r.key)?.count||0}))
   .sort((a,b)=>middle(b)-middle(a)||rooms.findIndex(r=>r.key===a.key)-rooms.findIndex(r=>r.key===b.key));
  const line=(label,value)=>'<div class="keyLine"><span>'+label+'</span><b>'+value+'</b></div>';
@@ -29,7 +29,7 @@ const keysUI=(()=>{
     '<div class="keyLines">'+line(esc(k.label),range(k))+line('Needs',(k.drills?picture(k.tool):'')+tool(k))+'</div>')+'</div>'+
    '<div class="keyGrid'+(keys.length>12?' many':'')+'">'+keys.map((x,i)=>'<button class="keyTile" data-act="keys:pick:'+x.key+'" style="--i:'+Math.min(i,16)+'" aria-pressed="'+(x===k)+
     '" aria-label="'+esc(x.name+', '+x.place+', '+estimate(x)+', '+tool(x)+(x.count?', in your bag':''))+'">'+picture(x.key)+(x.count?'<i class="keyHeld">'+icon('check',10)+'</i>':'')+'<b>'+estimate(x)+'</b><small>'+
-    picture('drill_symbol')+(!x.drills?'?':x.tool==='drill'?'Big':x.drills)+'</small></button>').join('')+'</div>','keysPage');
+    picture('drill_symbol')+(!x.drills?'0':x.tool==='drill'?'Big':x.drills)+'</small></button>').join('')+'</div>','keysPage');
  }
  // The reply to a cancelled scan must not read as an empty Bag.
  function stop(){bag={...bag,scanning:false};send('scanKeys',{on:false})}

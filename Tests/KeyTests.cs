@@ -19,7 +19,7 @@ internal static class KeyTests
         check(rooms.All(r=>pictures.ContainsKey(r.Key)&&(r.Drills==0||pictures.ContainsKey(r.Tool)))&&
             pictures.ContainsKey("drill_symbol")&&pictures.Values.All(p=>p.StartsWith("data:image/webp;base64,UklGR")),"each key and drill has its game picture");
         check(rooms.All(r=>(r.Low==null)==(r.High==null)&&(r.Low==null||r.Low>0&&r.Low<=r.High)&&r.Drills is >=0 and <=3)&&
-            rooms.Single(r=>r.Low==null).Key=="vip_key_4","estimates are ordered, and only the armory has none");
+            rooms.Where(r=>r.Low==null).Select(r=>r.Key).Order().SequenceEqual(new[]{1,2,3,4,8,9,10,11,12}.Select(n=>"room_key_"+n).Order()),"estimates are ordered, and only rooms with random loot have none");
 
         var found=KeyBag.Find([Tag("vip_key_2",0),Tag("room_key_13",1),Tag("room_key_13",2),Tag("safe_key_3",3),
             Tag("laptop_4",4),Tag("vip_key_5",2,0,609)],bag);

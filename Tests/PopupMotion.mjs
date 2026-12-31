@@ -121,7 +121,7 @@ try {
       return { empty, cancelled, none: none.includes('No room keys'), before, after: marks(), prices, motion, name: document.querySelector('#app .keyHead h2').textContent,
         kept: document.activeElement === tile && tile.getAttribute('aria-pressed') === 'true' };
     });
-    assert.deepEqual(keys, { empty: 'What each one opens', cancelled: '', none: true, before: [0, 0, 0], after: [0, 1, 0], prices: ['$835k', '$30k', 'Unknown'],
+    assert.deepEqual(keys, { empty: 'What each one opens', cancelled: '', none: true, before: [0, 0, 0], after: [0, 1, 0], prices: ['$650k+', '$30k+', 'Random'],
       motion: reducedMotion === 'reduce' ? 'none' : 'key-swap-b', name: 'Pharmacies', kept: true });
     assert.deepEqual(errors, []);
     await page.close();
